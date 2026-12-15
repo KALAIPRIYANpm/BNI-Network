@@ -17,7 +17,7 @@ Rows come back as dict-like objects that can also be read by position (row[0]), 
 import re
 from decimal import Decimal
 from functools import lru_cache
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qsl, unquote, urlparse
 
 
 class IntegrityError(Exception):
@@ -36,8 +36,27 @@ def parse_url(url):
     name = (u.path or "/").lstrip("/")
     if not name:
         raise ValueError("DATABASE_URL must name a database, e.g. mysql://user:pass@localhost:3306/netplatform")
+    query = {k.lower().replace("_", "-"): v for k, v in parse_qsl(u.query)}
     return {"host": u.hostname or "localhost", "port": u.port or 3306,
-            "user": unquote(u.username or "root"), "password": unquote(u.password or ""), "database": name}
+            "user": unquote(u.username or "root"), "password": unquote(u.password or ""), "database": name,
+            # Hosted MySQL (Aiven, TiDB, PlanetScale...) needs TLS: add ?ssl-mode=REQUIRED to the URL,
+            # and &ssl-ca=/path/ca.pem to also check the server's certificate.
+            "ssl_mode": query.get("ssl-mode", "").upper(), "ssl_ca": query.get("ssl-ca", "")}
+
+
+def _ssl_context(cfg):
+    """None for a plain connection; otherwise an encrypted one (verified when a CA file is given)."""
+    if not cfg.get("ssl_ca") and cfg.get("ssl_mode", "") in ("", "DISABLED", "PREFERRED"):
+        return None
+    import ssl
+    if cfg.get("ssl_ca"):
+        ctx = ssl.create_default_context(cafile=cfg["ssl_ca"])
+        ctx.check_hostname = cfg.get("ssl_mode") == "VERIFY_IDENTITY"
+        return ctx
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE       # ssl-mode=REQUIRED: encrypted, certificate not checked (MySQL's meaning)
+    return ctx
 
 
 def _pymysql():
@@ -56,6 +75,7 @@ def _raw_connect(cfg, with_database=True):
         database=cfg["database"] if with_database else None,
         charset="utf8mb4", autocommit=False,
         client_flag=CLIENT.FOUND_ROWS,          # rowcount = rows matched, as in SQLite
+        ssl=_ssl_context(cfg),
         init_command=(f"SET SESSION sql_mode = '{_SQL_MODE}', time_zone = '+00:00', "
                       "transaction_isolation = 'READ-COMMITTED'"),
     )

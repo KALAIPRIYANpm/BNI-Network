@@ -1,0 +1,25 @@
+# Render Blueprint: Render -> New -> Blueprint -> pick this repo.
+# MySQL is not offered by Render: create one at Aiven (free plan) and paste its URI into DATABASE_URL,
+# keeping ?ssl-mode=REQUIRED at the end.
+services:
+  - type: web
+    name: bni-network
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    region: singapore
+    healthCheckPath: /
+    envVars:
+      - key: DATABASE_URL
+        sync: false            # Render asks for it when the blueprint is created
+      - key: SECRET_KEY
+        generateValue: true
+      - key: APP_ENV
+        value: production
+      - key: APP_TIMEZONE
+        value: Asia/Kolkata
+      - key: OTP_DEV_MODE
+        value: "1"             # testing only: set to 0 and add MSG91 keys before real members join
+      - key: WEB_CONCURRENCY
+        value: "2"             # gunicorn workers; the free plan has 512 MB of memory

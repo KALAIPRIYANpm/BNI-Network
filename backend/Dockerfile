@@ -11,4 +11,4 @@ USER app
 # docker-compose does it for you; on Railway add a volume at /data. (No VOLUME line: Railway rejects it.)
 EXPOSE 8000
 # Hosting platforms (Railway, Render, Fly) pass the port in $PORT; default 8000 for docker-compose.
-CMD gunicorn -w 3 -b 0.0.0.0:${PORT:-8000} --access-logfile - wsgi:app
+CMD gunicorn -w ${WEB_CONCURRENCY:-3} -b 0.0.0.0:${PORT:-8000} --access-logfile - wsgi:app
