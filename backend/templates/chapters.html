@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Find a chapter · {{ s.brand_name }}{% endblock %}
+{% block head %}
+<style>
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .tag { display: inline-block; font-size: 12px; padding: 3px 9px; border-radius: 99px; background: var(--bg);
+         color: var(--muted); font-weight: 600; }
+  .tag.active { background: #e7f6ec; color: #1d6b38; }
+  .card h3 { margin: 8px 0 4px; }
+  .card p { margin: 4px 0; color: var(--muted); font-size: 15px; }
+  .filter { max-width: 320px; margin: 0 0 22px; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="wrap">
+  <h1 style="margin-top:40px">Find a chapter</h1>
+  <div class="filter"><label for="city">City</label>
+    <select id="city"><option value="">All cities</option>
+      {% for c in chapters|map(attribute='city')|unique %}<option>{{ c }}</option>{% endfor %}
+    </select></div>
+  <div class="grid" id="grid">
+    {% for ch in chapters %}
+    <div class="card" data-city="{{ ch.city }}">
+      <span class="tag {{ 'active' if ch.status == 'active' else '' }}">{{ 'Meeting weekly' if ch.status == 'active' else 'Forming now' }}</span>
+      <h3>{{ ch.name }}</h3>
+      <p>{{ ch.city }}</p>
+      <p>{{ ch.meeting_day }}s at {{ ch.meeting_time }}{% if ch.venue %} · {{ ch.venue }}{% endif %}</p>
+      <p style="margin-top:14px"><a class="btn alt" href="/visit?chapter={{ ch.id }}">Visit</a>
+         <a class="btn" href="/join?chapter={{ ch.id }}">Apply</a></p>
+    </div>
+    {% else %}
+    <p>No chapters yet. Check back soon.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('city').addEventListener('change', e => {
+  document.querySelectorAll('#grid .card').forEach(c => {
+    c.style.display = !e.target.value || c.dataset.city === e.target.value ? '' : 'none';
+  });
+});
+</script>
+{% endblock %}

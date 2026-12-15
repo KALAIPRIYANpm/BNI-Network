@@ -1,0 +1,31 @@
+# One-command live setup: the platform + automatic HTTPS (Caddy / Let's Encrypt).
+#   1. Point your domain's DNS (A record) at the server's IP.
+#   2. cp deploy/.env.example deploy/.env  and fill it in.
+#   3. docker compose up -d --build
+#   4. docker compose exec api flask --app wsgi create-admin --name "HQ" --email you@yourbrand.in --password "..."
+services:
+  api:
+    build: ./backend
+    env_file: deploy/.env
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - network-data:/data
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    env_file: deploy/.env
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  network-data:
+  caddy-data:

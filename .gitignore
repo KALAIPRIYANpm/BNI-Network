@@ -1,0 +1,11 @@
+deploy/.env
+backend/.env
+backend/instance/
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+mobile/android/
+mobile/ios/
+mobile/build/
+mobile/.dart_tool/

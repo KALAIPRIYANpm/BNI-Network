@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Visit a meeting · {{ s.brand_name }}{% endblock %}
+{% block content %}
+<div class="wrap form-page">
+  <h1>Visit a meeting</h1>
+  <p style="color:var(--muted)">Come as our guest to one breakfast meeting. We'll confirm on WhatsApp.</p>
+  <form id="f" class="card">
+    <label for="chapter_id">Chapter</label>
+    <select id="chapter_id" name="chapter_id" required>
+      <option value="">Choose a chapter</option>
+      {% for ch in chapters %}<option value="{{ ch.id }}">{{ ch.name }} – {{ ch.city }} ({{ ch.meeting_day }}s {{ ch.meeting_time }})</option>{% endfor %}
+    </select>
+    <label for="visit_date">Preferred date</label><input id="visit_date" name="visit_date" type="date">
+    <label for="name">Full name</label><input id="name" name="name" required autocomplete="name">
+    <label for="phone">Mobile number</label><input id="phone" name="phone" required inputmode="tel">
+    <label for="business_name">Business name</label><input id="business_name" name="business_name">
+    <label for="category_text">What do you do?</label><input id="category_text" name="category_text" placeholder="e.g. Caterer, CA, Architect">
+    <button class="btn" type="submit" style="margin-top:18px">Book my visit</button>
+    <div id="msg" class="msg"></div>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const pre = new URLSearchParams(location.search).get('chapter');
+if (pre) document.getElementById('chapter_id').value = pre;
+document.getElementById('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button'), msg = document.getElementById('msg');
+  btn.disabled = true;
+  try {
+    await postJSON('/api/public/visitors', formData(e.target));
+    showMsg(msg, 'Booked! We will send you the venue details on WhatsApp.', true);
+    e.target.reset();
+  } catch (err) { showMsg(msg, err.message, false); }
+  btn.disabled = false;
+});
+</script>
+{% endblock %}

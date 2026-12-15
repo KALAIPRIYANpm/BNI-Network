@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Women &amp; youth programmes · {{ s.brand_name }}{% endblock %}
+{% block head %}
+<style>
+  .ph { background: radial-gradient(70% 90% at 95% 0%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 60%), linear-gradient(160deg, var(--brand), color-mix(in srgb, var(--brand) 45%, #050a18)); color: #fff; padding: 72px 0 80px; }
+  .ph h1 { font-size: clamp(30px, 4.5vw, 46px); margin: 0 0 12px; max-width: 760px; line-height: 1.15; }
+  .ph p { font-size: 18px; opacity: .9; max-width: 640px; margin: 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: -36px; }
+  .two .card h2 { margin: 4px 0 8px; font-size: 24px; }
+  .two .card .tag { font-weight: 700; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+  .two ul { padding-left: 18px; color: var(--muted); line-height: 1.7; }
+  .price { font-size: 26px; font-weight: 700; color: var(--brand); margin: 8px 0 14px; }
+  .price span { font-size: 14px; color: var(--muted); font-weight: 400; }
+  h3.sec { font-size: 24px; margin: 56px 0 16px; }
+  .steps4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .steps4 .card p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+  @media (max-width: 800px) { .two, .steps4 { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+{% block content %}
+<section class="ph"><div class="wrap">
+  <h1>Business support for women and young entrepreneurs</h1>
+  <p>{{ s.programme_offer_text }}</p>
+</div></section>
+<div class="wrap">
+  <div class="two">
+    <div class="card"><div class="tag" style="color:#a3195b">Udyamini · for women</div>
+      <h2>Grow the business you already run</h2>
+      <div class="price">{{ s.currency_symbol }}{{ "{:,}".format(s.udyamini_fee) }} <span>a year · launch offer{% if not s.programme_joining_fee %} · no joining fee{% endif %}</span></div>
+      <ul><li>A seat in a weekly business chapter, with customers beyond your street</li>
+        <li>A mentor who runs a bigger business</li><li>Coaching on pricing, accounts and selling online</li>
+        <li>Loan camps with banks: credit in your own name</li><li>Women-only or mixed chapter: your choice</li></ul>
+      <a class="btn" href="/join?programme=udyamini">Apply for Udyamini</a></div>
+    <div class="card"><div class="tag" style="color:#1958a3">Yuva · for ages 18–30</div>
+      <h2>Your first customer, mentor and loan</h2>
+      <div class="price">{{ s.currency_symbol }}{{ "{:,}".format(s.yuva_fee) }} <span>a year · launch offer{% if not s.programme_joining_fee %} · no joining fee{% endif %}</span></div>
+      <ul><li>Learn business from established owners every week</li><li>A mentor and practical coaching</li>
+        <li>Internships and first orders from member businesses</li><li>Help with Mudra and PMEGP loans</li>
+        <li>Campus chapters at partner colleges</li></ul>
+      <a class="btn" href="/join?programme=yuva">Apply for Yuva</a></div>
+  </div>
+  <h3 class="sec">How it works</h3>
+  <div class="steps4">
+    <div class="card"><b>1. Visit</b><p>Attend a meeting free and meet the members.</p></div>
+    <div class="card"><b>2. Apply</b><p>Choose Udyamini or Yuva on the application form.</p></div>
+    <div class="card"><b>3. Get a mentor</b><p>Your chapter pairs you with an experienced member.</p></div>
+    <div class="card"><b>4. Grow</b><p>Win referrals, coaching and loans. We track your progress with you.</p></div>
+  </div>
+  <div class="cta" style="margin-top:48px;background:var(--bg);border-radius:18px;padding:30px;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap">
+    <div><b style="font-size:20px">Companies and CSR teams</b><br><span style="color:var(--muted)">Sponsor seats for women and young entrepreneurs in your city and receive a measured impact report.</span></div>
+    {% if s.support_email %}<a class="btn" href="mailto:{{ s.support_email }}?subject=Sponsor%20women%20and%20youth%20seats">Talk to us</a>{% elif s.whatsapp_number %}<a class="btn" href="https://wa.me/{{ s.whatsapp_number|replace('+','')|replace(' ','') }}">Talk to us</a>{% else %}<a class="btn" href="/visit">Visit a meeting</a>{% endif %}
+  </div>
+</div>
+{% endblock %}

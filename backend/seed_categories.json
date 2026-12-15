@@ -1,0 +1,980 @@
+[
+ {
+  "code": "FL-01",
+  "name": "Chartered Accountant (CA)",
+  "industry_group": "Finance & Legal",
+  "priority": "Core"
+ },
+ {
+  "code": "FL-02",
+  "name": "Company Secretary (CS)",
+  "industry_group": "Finance & Legal",
+  "priority": "Recommended"
+ },
+ {
+  "code": "FL-03",
+  "name": "GST & Tax Consultant",
+  "industry_group": "Finance & Legal",
+  "priority": "Recommended"
+ },
+ {
+  "code": "FL-04",
+  "name": "Lawyer – Property & Civil",
+  "industry_group": "Finance & Legal",
+  "priority": "Core"
+ },
+ {
+  "code": "FL-05",
+  "name": "Lawyer – Corporate & Commercial",
+  "industry_group": "Finance & Legal",
+  "priority": "Recommended"
+ },
+ {
+  "code": "FL-06",
+  "name": "Lawyer – Family & Criminal",
+  "industry_group": "Finance & Legal",
+  "priority": "Optional"
+ },
+ {
+  "code": "FL-07",
+  "name": "Life Insurance Advisor",
+  "industry_group": "Finance & Legal",
+  "priority": "Core"
+ },
+ {
+  "code": "FL-08",
+  "name": "General & Health Insurance",
+  "industry_group": "Finance & Legal",
+  "priority": "Core"
+ },
+ {
+  "code": "FL-09",
+  "name": "Mutual Fund Distributor / Wealth Advisor",
+  "industry_group": "Finance & Legal",
+  "priority": "Recommended"
+ },
+ {
+  "code": "FL-10",
+  "name": "Stock Broker / Trading",
+  "industry_group": "Finance & Legal",
+  "priority": "Optional"
+ },
+ {
+  "code": "FL-11",
+  "name": "Loan Consultant (DSA)",
+  "industry_group": "Finance & Legal",
+  "priority": "Core"
+ },
+ {
+  "code": "FL-12",
+  "name": "Business Banking (Bank Relationship Manager)",
+  "industry_group": "Finance & Legal",
+  "priority": "Recommended"
+ },
+ {
+  "code": "FL-13",
+  "name": "NBFC / Gold Loan",
+  "industry_group": "Finance & Legal",
+  "priority": "Optional"
+ },
+ {
+  "code": "FL-14",
+  "name": "Financial Planner (Certified)",
+  "industry_group": "Finance & Legal",
+  "priority": "Optional"
+ },
+ {
+  "code": "FL-15",
+  "name": "Property Valuer / Surveyor",
+  "industry_group": "Finance & Legal",
+  "priority": "Optional"
+ },
+ {
+  "code": "REC-01",
+  "name": "Real Estate Agent – Residential",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Core"
+ },
+ {
+  "code": "REC-02",
+  "name": "Real Estate Agent – Commercial",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Recommended"
+ },
+ {
+  "code": "REC-03",
+  "name": "Builder / Developer",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Core"
+ },
+ {
+  "code": "REC-04",
+  "name": "Architect",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Core"
+ },
+ {
+  "code": "REC-05",
+  "name": "Interior Designer",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Core"
+ },
+ {
+  "code": "REC-06",
+  "name": "Civil Contractor",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Recommended"
+ },
+ {
+  "code": "REC-07",
+  "name": "Structural Engineer",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Optional"
+ },
+ {
+  "code": "REC-08",
+  "name": "Vastu Consultant",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Optional"
+ },
+ {
+  "code": "REC-09",
+  "name": "Electrical Contractor",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Recommended"
+ },
+ {
+  "code": "REC-10",
+  "name": "Plumbing Contractor / Sanitary",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Optional"
+ },
+ {
+  "code": "REC-11",
+  "name": "Modular Kitchen & Wardrobes",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Recommended"
+ },
+ {
+  "code": "REC-12",
+  "name": "Furniture – Home",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Recommended"
+ },
+ {
+  "code": "REC-13",
+  "name": "Furniture – Office",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Optional"
+ },
+ {
+  "code": "REC-14",
+  "name": "Tiles, Marble & Granite",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Recommended"
+ },
+ {
+  "code": "REC-15",
+  "name": "Sanitaryware & Bath Fittings",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Optional"
+ },
+ {
+  "code": "REC-16",
+  "name": "Paints – Dealer / Contractor",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Recommended"
+ },
+ {
+  "code": "REC-17",
+  "name": "Hardware & Building Material",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Recommended"
+ },
+ {
+  "code": "REC-18",
+  "name": "Cement & Steel Dealer",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Optional"
+ },
+ {
+  "code": "REC-19",
+  "name": "Glass & Aluminium Work",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Optional"
+ },
+ {
+  "code": "REC-20",
+  "name": "Steel Fabrication",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Optional"
+ },
+ {
+  "code": "REC-21",
+  "name": "Waterproofing",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Optional"
+ },
+ {
+  "code": "REC-22",
+  "name": "Solar Energy Solutions",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Recommended"
+ },
+ {
+  "code": "REC-23",
+  "name": "CCTV & Security Systems",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Recommended"
+ },
+ {
+  "code": "REC-24",
+  "name": "Home Automation / Smart Home",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Optional"
+ },
+ {
+  "code": "REC-25",
+  "name": "Lifts & Elevators",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Optional"
+ },
+ {
+  "code": "REC-26",
+  "name": "Pest Control",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Optional"
+ },
+ {
+  "code": "REC-27",
+  "name": "Landscaping & Gardening",
+  "industry_group": "Real Estate & Construction",
+  "priority": "Optional"
+ },
+ {
+  "code": "HW-01",
+  "name": "General Physician",
+  "industry_group": "Health & Wellness",
+  "priority": "Recommended"
+ },
+ {
+  "code": "HW-02",
+  "name": "Dentist",
+  "industry_group": "Health & Wellness",
+  "priority": "Core"
+ },
+ {
+  "code": "HW-03",
+  "name": "Physiotherapist",
+  "industry_group": "Health & Wellness",
+  "priority": "Recommended"
+ },
+ {
+  "code": "HW-04",
+  "name": "Pediatrician",
+  "industry_group": "Health & Wellness",
+  "priority": "Optional"
+ },
+ {
+  "code": "HW-05",
+  "name": "Gynecologist / Maternity",
+  "industry_group": "Health & Wellness",
+  "priority": "Optional"
+ },
+ {
+  "code": "HW-06",
+  "name": "Orthopedic Doctor",
+  "industry_group": "Health & Wellness",
+  "priority": "Optional"
+ },
+ {
+  "code": "HW-07",
+  "name": "Eye Clinic / Optician",
+  "industry_group": "Health & Wellness",
+  "priority": "Recommended"
+ },
+ {
+  "code": "HW-08",
+  "name": "Skin & Cosmetology Clinic",
+  "industry_group": "Health & Wellness",
+  "priority": "Recommended"
+ },
+ {
+  "code": "HW-09",
+  "name": "Ayurveda Practitioner",
+  "industry_group": "Health & Wellness",
+  "priority": "Optional"
+ },
+ {
+  "code": "HW-10",
+  "name": "Homeopathy",
+  "industry_group": "Health & Wellness",
+  "priority": "Optional"
+ },
+ {
+  "code": "HW-11",
+  "name": "Diagnostic Lab / Pathology",
+  "industry_group": "Health & Wellness",
+  "priority": "Core"
+ },
+ {
+  "code": "HW-12",
+  "name": "Pharmacy / Chemist",
+  "industry_group": "Health & Wellness",
+  "priority": "Recommended"
+ },
+ {
+  "code": "HW-13",
+  "name": "Hospital / Nursing Home",
+  "industry_group": "Health & Wellness",
+  "priority": "Recommended"
+ },
+ {
+  "code": "HW-14",
+  "name": "Dietitian / Nutritionist",
+  "industry_group": "Health & Wellness",
+  "priority": "Optional"
+ },
+ {
+  "code": "HW-15",
+  "name": "Psychologist / Counsellor",
+  "industry_group": "Health & Wellness",
+  "priority": "Optional"
+ },
+ {
+  "code": "HW-16",
+  "name": "Gym & Fitness Centre",
+  "industry_group": "Health & Wellness",
+  "priority": "Recommended"
+ },
+ {
+  "code": "HW-17",
+  "name": "Yoga Studio / Trainer",
+  "industry_group": "Health & Wellness",
+  "priority": "Optional"
+ },
+ {
+  "code": "HW-18",
+  "name": "Salon – Unisex / Beauty Parlour",
+  "industry_group": "Health & Wellness",
+  "priority": "Recommended"
+ },
+ {
+  "code": "HW-19",
+  "name": "Spa & Wellness",
+  "industry_group": "Health & Wellness",
+  "priority": "Optional"
+ },
+ {
+  "code": "HW-20",
+  "name": "Medical Equipment Supplier",
+  "industry_group": "Health & Wellness",
+  "priority": "Optional"
+ },
+ {
+  "code": "MM-01",
+  "name": "Digital Marketing Agency",
+  "industry_group": "Marketing & Media",
+  "priority": "Core"
+ },
+ {
+  "code": "MM-02",
+  "name": "Graphic Design & Branding",
+  "industry_group": "Marketing & Media",
+  "priority": "Recommended"
+ },
+ {
+  "code": "MM-03",
+  "name": "Website & App Development",
+  "industry_group": "Marketing & Media",
+  "priority": "Recommended"
+ },
+ {
+  "code": "MM-04",
+  "name": "Printing Press",
+  "industry_group": "Marketing & Media",
+  "priority": "Core"
+ },
+ {
+  "code": "MM-05",
+  "name": "Signage, Flex & Hoardings",
+  "industry_group": "Marketing & Media",
+  "priority": "Recommended"
+ },
+ {
+  "code": "MM-06",
+  "name": "Photographer & Videographer",
+  "industry_group": "Marketing & Media",
+  "priority": "Core"
+ },
+ {
+  "code": "MM-07",
+  "name": "Outdoor & Print Advertising Agency",
+  "industry_group": "Marketing & Media",
+  "priority": "Optional"
+ },
+ {
+  "code": "MM-08",
+  "name": "Corporate Gifts & Promotional Products",
+  "industry_group": "Marketing & Media",
+  "priority": "Recommended"
+ },
+ {
+  "code": "MM-09",
+  "name": "Public Relations / Media",
+  "industry_group": "Marketing & Media",
+  "priority": "Optional"
+ },
+ {
+  "code": "MM-10",
+  "name": "Local Radio / Cable TV Advertising",
+  "industry_group": "Marketing & Media",
+  "priority": "Optional"
+ },
+ {
+  "code": "IT-01",
+  "name": "Software Development / IT Services",
+  "industry_group": "IT & Technology",
+  "priority": "Recommended"
+ },
+ {
+  "code": "IT-02",
+  "name": "Computer & Laptop Sales",
+  "industry_group": "IT & Technology",
+  "priority": "Recommended"
+ },
+ {
+  "code": "IT-03",
+  "name": "IT AMC & Networking",
+  "industry_group": "IT & Technology",
+  "priority": "Recommended"
+ },
+ {
+  "code": "IT-04",
+  "name": "Accounting Software (Tally / Busy) Partner",
+  "industry_group": "IT & Technology",
+  "priority": "Recommended"
+ },
+ {
+  "code": "IT-05",
+  "name": "ERP / CRM Solutions",
+  "industry_group": "IT & Technology",
+  "priority": "Optional"
+ },
+ {
+  "code": "IT-06",
+  "name": "Cybersecurity & Data Backup",
+  "industry_group": "IT & Technology",
+  "priority": "Optional"
+ },
+ {
+  "code": "IT-07",
+  "name": "Internet / Broadband Provider",
+  "industry_group": "IT & Technology",
+  "priority": "Optional"
+ },
+ {
+  "code": "IT-08",
+  "name": "Mobile Phones & Accessories",
+  "industry_group": "IT & Technology",
+  "priority": "Recommended"
+ },
+ {
+  "code": "IT-09",
+  "name": "Electronics & Home Appliances",
+  "industry_group": "IT & Technology",
+  "priority": "Recommended"
+ },
+ {
+  "code": "IT-10",
+  "name": "Printer, Copier & Office Equipment",
+  "industry_group": "IT & Technology",
+  "priority": "Optional"
+ },
+ {
+  "code": "EH-01",
+  "name": "Event Management",
+  "industry_group": "Events & Hospitality",
+  "priority": "Core"
+ },
+ {
+  "code": "EH-02",
+  "name": "Wedding Planner",
+  "industry_group": "Events & Hospitality",
+  "priority": "Recommended"
+ },
+ {
+  "code": "EH-03",
+  "name": "Caterer",
+  "industry_group": "Events & Hospitality",
+  "priority": "Core"
+ },
+ {
+  "code": "EH-04",
+  "name": "Decorator & Tent House",
+  "industry_group": "Events & Hospitality",
+  "priority": "Recommended"
+ },
+ {
+  "code": "EH-05",
+  "name": "Banquet Hall / Marriage Garden",
+  "industry_group": "Events & Hospitality",
+  "priority": "Recommended"
+ },
+ {
+  "code": "EH-06",
+  "name": "Hotel",
+  "industry_group": "Events & Hospitality",
+  "priority": "Recommended"
+ },
+ {
+  "code": "EH-07",
+  "name": "Restaurant / Cafe",
+  "industry_group": "Events & Hospitality",
+  "priority": "Optional"
+ },
+ {
+  "code": "EH-08",
+  "name": "Sweets & Bakery",
+  "industry_group": "Events & Hospitality",
+  "priority": "Recommended"
+ },
+ {
+  "code": "EH-09",
+  "name": "DJ, Sound & Lighting",
+  "industry_group": "Events & Hospitality",
+  "priority": "Optional"
+ },
+ {
+  "code": "EH-10",
+  "name": "Travel Agent – Tickets & Visa",
+  "industry_group": "Events & Hospitality",
+  "priority": "Core"
+ },
+ {
+  "code": "EH-11",
+  "name": "Tour Operator – Holidays & Pilgrimage",
+  "industry_group": "Events & Hospitality",
+  "priority": "Recommended"
+ },
+ {
+  "code": "EH-12",
+  "name": "Florist",
+  "industry_group": "Events & Hospitality",
+  "priority": "Optional"
+ },
+ {
+  "code": "EH-13",
+  "name": "Invitation Cards & Wedding Stationery",
+  "industry_group": "Events & Hospitality",
+  "priority": "Optional"
+ },
+ {
+  "code": "ET-01",
+  "name": "School",
+  "industry_group": "Education & Training",
+  "priority": "Recommended"
+ },
+ {
+  "code": "ET-02",
+  "name": "Pre-school / Play School",
+  "industry_group": "Education & Training",
+  "priority": "Optional"
+ },
+ {
+  "code": "ET-03",
+  "name": "Coaching Institute",
+  "industry_group": "Education & Training",
+  "priority": "Recommended"
+ },
+ {
+  "code": "ET-04",
+  "name": "Computer & Skill Training Institute",
+  "industry_group": "Education & Training",
+  "priority": "Optional"
+ },
+ {
+  "code": "ET-05",
+  "name": "Overseas Education Consultant",
+  "industry_group": "Education & Training",
+  "priority": "Recommended"
+ },
+ {
+  "code": "ET-06",
+  "name": "Spoken English & Personality Development",
+  "industry_group": "Education & Training",
+  "priority": "Optional"
+ },
+ {
+  "code": "ET-07",
+  "name": "Business Coach / Corporate Trainer",
+  "industry_group": "Education & Training",
+  "priority": "Recommended"
+ },
+ {
+  "code": "ET-08",
+  "name": "Music, Dance & Art Academy",
+  "industry_group": "Education & Training",
+  "priority": "Optional"
+ },
+ {
+  "code": "AT-01",
+  "name": "Car Dealer – New",
+  "industry_group": "Automobile & Transport",
+  "priority": "Recommended"
+ },
+ {
+  "code": "AT-02",
+  "name": "Two-Wheeler Dealer",
+  "industry_group": "Automobile & Transport",
+  "priority": "Recommended"
+ },
+ {
+  "code": "AT-03",
+  "name": "EV Dealer (2W / 3W / 4W)",
+  "industry_group": "Automobile & Transport",
+  "priority": "Optional"
+ },
+ {
+  "code": "AT-04",
+  "name": "Used Car Dealer",
+  "industry_group": "Automobile & Transport",
+  "priority": "Optional"
+ },
+ {
+  "code": "AT-05",
+  "name": "Car Accessories & Detailing",
+  "industry_group": "Automobile & Transport",
+  "priority": "Optional"
+ },
+ {
+  "code": "AT-06",
+  "name": "Auto Service Garage",
+  "industry_group": "Automobile & Transport",
+  "priority": "Recommended"
+ },
+ {
+  "code": "AT-07",
+  "name": "Tyres & Batteries",
+  "industry_group": "Automobile & Transport",
+  "priority": "Optional"
+ },
+ {
+  "code": "AT-08",
+  "name": "Driving School",
+  "industry_group": "Automobile & Transport",
+  "priority": "Optional"
+ },
+ {
+  "code": "AT-09",
+  "name": "Transport & Logistics (Truck / Fleet)",
+  "industry_group": "Automobile & Transport",
+  "priority": "Recommended"
+ },
+ {
+  "code": "AT-10",
+  "name": "Courier & Parcel Services",
+  "industry_group": "Automobile & Transport",
+  "priority": "Optional"
+ },
+ {
+  "code": "AT-11",
+  "name": "Packers & Movers",
+  "industry_group": "Automobile & Transport",
+  "priority": "Optional"
+ },
+ {
+  "code": "AT-12",
+  "name": "Cab & Car Rental",
+  "industry_group": "Automobile & Transport",
+  "priority": "Optional"
+ },
+ {
+  "code": "RT-01",
+  "name": "Textile – Wholesale",
+  "industry_group": "Retail & Trade",
+  "priority": "Recommended"
+ },
+ {
+  "code": "RT-02",
+  "name": "Textile – Retail / Boutique",
+  "industry_group": "Retail & Trade",
+  "priority": "Recommended"
+ },
+ {
+  "code": "RT-03",
+  "name": "Readymade Garments",
+  "industry_group": "Retail & Trade",
+  "priority": "Recommended"
+ },
+ {
+  "code": "RT-04",
+  "name": "Jewellery – Gold & Diamond",
+  "industry_group": "Retail & Trade",
+  "priority": "Core"
+ },
+ {
+  "code": "RT-05",
+  "name": "Imitation & Fashion Jewellery",
+  "industry_group": "Retail & Trade",
+  "priority": "Optional"
+ },
+ {
+  "code": "RT-06",
+  "name": "Footwear",
+  "industry_group": "Retail & Trade",
+  "priority": "Optional"
+ },
+ {
+  "code": "RT-07",
+  "name": "Supermarket / Kirana Wholesale",
+  "industry_group": "Retail & Trade",
+  "priority": "Optional"
+ },
+ {
+  "code": "RT-08",
+  "name": "FMCG Distributor",
+  "industry_group": "Retail & Trade",
+  "priority": "Recommended"
+ },
+ {
+  "code": "RT-09",
+  "name": "Stationery & Office Supplies",
+  "industry_group": "Retail & Trade",
+  "priority": "Recommended"
+ },
+ {
+  "code": "RT-10",
+  "name": "Gift & Novelty Shop",
+  "industry_group": "Retail & Trade",
+  "priority": "Optional"
+ },
+ {
+  "code": "RT-11",
+  "name": "Toys & Baby Products",
+  "industry_group": "Retail & Trade",
+  "priority": "Optional"
+ },
+ {
+  "code": "RT-12",
+  "name": "Sports Goods",
+  "industry_group": "Retail & Trade",
+  "priority": "Optional"
+ },
+ {
+  "code": "RT-13",
+  "name": "Watches & Eyewear Retail",
+  "industry_group": "Retail & Trade",
+  "priority": "Optional"
+ },
+ {
+  "code": "RT-14",
+  "name": "Dry Fruits & Spices",
+  "industry_group": "Retail & Trade",
+  "priority": "Optional"
+ },
+ {
+  "code": "RT-15",
+  "name": "Water Purifier / RO",
+  "industry_group": "Retail & Trade",
+  "priority": "Optional"
+ },
+ {
+  "code": "MI-01",
+  "name": "Packaging Material",
+  "industry_group": "Manufacturing & Industrial",
+  "priority": "Recommended"
+ },
+ {
+  "code": "MI-02",
+  "name": "Plastic Products",
+  "industry_group": "Manufacturing & Industrial",
+  "priority": "Optional"
+ },
+ {
+  "code": "MI-03",
+  "name": "Industrial Machinery & Tools",
+  "industry_group": "Manufacturing & Industrial",
+  "priority": "Optional"
+ },
+ {
+  "code": "MI-04",
+  "name": "Electrical Panels & Switchgear",
+  "industry_group": "Manufacturing & Industrial",
+  "priority": "Optional"
+ },
+ {
+  "code": "MI-05",
+  "name": "Chemicals & Industrial Supplies",
+  "industry_group": "Manufacturing & Industrial",
+  "priority": "Optional"
+ },
+ {
+  "code": "MI-06",
+  "name": "Food Processing / Namkeen",
+  "industry_group": "Manufacturing & Industrial",
+  "priority": "Optional"
+ },
+ {
+  "code": "MI-07",
+  "name": "Dairy Products",
+  "industry_group": "Manufacturing & Industrial",
+  "priority": "Optional"
+ },
+ {
+  "code": "MI-08",
+  "name": "Agri Inputs – Seeds, Fertiliser, Pesticides",
+  "industry_group": "Manufacturing & Industrial",
+  "priority": "Recommended"
+ },
+ {
+  "code": "MI-09",
+  "name": "Agri Equipment & Tractors",
+  "industry_group": "Manufacturing & Industrial",
+  "priority": "Optional"
+ },
+ {
+  "code": "MI-10",
+  "name": "Uniforms & Workwear",
+  "industry_group": "Manufacturing & Industrial",
+  "priority": "Recommended"
+ },
+ {
+  "code": "MI-11",
+  "name": "Pipes & Fittings",
+  "industry_group": "Manufacturing & Industrial",
+  "priority": "Optional"
+ },
+ {
+  "code": "MI-12",
+  "name": "Generators, UPS & Inverters",
+  "industry_group": "Manufacturing & Industrial",
+  "priority": "Recommended"
+ },
+ {
+  "code": "BS-01",
+  "name": "HR & Recruitment Consultant",
+  "industry_group": "Business Services",
+  "priority": "Recommended"
+ },
+ {
+  "code": "BS-02",
+  "name": "Manpower & Security Agency",
+  "industry_group": "Business Services",
+  "priority": "Recommended"
+ },
+ {
+  "code": "BS-03",
+  "name": "Housekeeping & Facility Management",
+  "industry_group": "Business Services",
+  "priority": "Optional"
+ },
+ {
+  "code": "BS-04",
+  "name": "Business / Management Consultant",
+  "industry_group": "Business Services",
+  "priority": "Recommended"
+ },
+ {
+  "code": "BS-05",
+  "name": "ISO & Quality Certification",
+  "industry_group": "Business Services",
+  "priority": "Optional"
+ },
+ {
+  "code": "BS-06",
+  "name": "Trademark & Patent Agent",
+  "industry_group": "Business Services",
+  "priority": "Optional"
+ },
+ {
+  "code": "BS-07",
+  "name": "Import-Export Consultant",
+  "industry_group": "Business Services",
+  "priority": "Optional"
+ },
+ {
+  "code": "BS-08",
+  "name": "Co-working / Office Space",
+  "industry_group": "Business Services",
+  "priority": "Optional"
+ },
+ {
+  "code": "BS-09",
+  "name": "Government Tender Consultant",
+  "industry_group": "Business Services",
+  "priority": "Optional"
+ },
+ {
+  "code": "BS-10",
+  "name": "Translation & Documentation",
+  "industry_group": "Business Services",
+  "priority": "Optional"
+ },
+ {
+  "code": "HS-01",
+  "name": "AC & Appliance Repair",
+  "industry_group": "Home Services",
+  "priority": "Recommended"
+ },
+ {
+  "code": "HS-02",
+  "name": "Home & Office Deep Cleaning",
+  "industry_group": "Home Services",
+  "priority": "Optional"
+ },
+ {
+  "code": "HS-03",
+  "name": "Laundry & Dry Cleaning",
+  "industry_group": "Home Services",
+  "priority": "Optional"
+ },
+ {
+  "code": "HS-04",
+  "name": "Carpenter",
+  "industry_group": "Home Services",
+  "priority": "Optional"
+ },
+ {
+  "code": "HS-05",
+  "name": "Tailoring & Alterations",
+  "industry_group": "Home Services",
+  "priority": "Optional"
+ },
+ {
+  "code": "HS-06",
+  "name": "Water Tank Cleaning",
+  "industry_group": "Home Services",
+  "priority": "Optional"
+ },
+ {
+  "code": "SB-01",
+  "name": "Home Food & Tiffin Service",
+  "industry_group": "Starter Businesses (Udyamini & Yuva)",
+  "priority": "Recommended"
+ },
+ {
+  "code": "SB-02",
+  "name": "Handicrafts & Home Décor",
+  "industry_group": "Starter Businesses (Udyamini & Yuva)",
+  "priority": "Recommended"
+ },
+ {
+  "code": "SB-03",
+  "name": "Mobile & Computer Repair",
+  "industry_group": "Starter Businesses (Udyamini & Yuva)",
+  "priority": "Recommended"
+ },
+ {
+  "code": "SB-04",
+  "name": "Bookkeeping & GST Filing Support",
+  "industry_group": "Starter Businesses (Udyamini & Yuva)",
+  "priority": "Recommended"
+ },
+ {
+  "code": "SB-05",
+  "name": "Home-based Retail & Reselling",
+  "industry_group": "Starter Businesses (Udyamini & Yuva)",
+  "priority": "Optional"
+ }
+]

@@ -1,0 +1,279 @@
+erDiagram
+    settings {
+        text key PK
+        text value
+    }
+    cities {
+        integer id PK
+        text name
+        text state
+        text tier
+        integer partner_user_id FK
+        integer franchise_fee
+        integer active
+        text created_at
+    }
+    chapters {
+        integer id PK
+        text name
+        integer city_id FK
+        text meeting_day
+        text meeting_time
+        text venue
+        text status
+        text chapter_type
+        text created_at
+    }
+    categories {
+        integer id PK
+        text code
+        text name
+        text industry_group
+        text priority
+        integer active
+    }
+    users {
+        integer id PK
+        text phone
+        text email
+        text password_hash
+        text name
+        text role
+        text leader_title
+        text business_name
+        integer category_id FK
+        integer chapter_id FK
+        integer city_id FK
+        text about
+        text ideal_referral
+        text website
+        text photo_url
+        text status
+        integer public_listing
+        text programme
+        text programme_joined
+        integer mentor_id FK
+        integer sponsor_id FK
+        text membership_expires
+        integer token_version
+        text created_at
+    }
+    otp_codes {
+        text phone PK
+        text code_hash
+        text expires_at
+        integer attempts
+    }
+    visitors {
+        integer id PK
+        text name
+        text phone
+        text business_name
+        text category_text
+        integer chapter_id FK
+        text visit_date
+        integer invited_by FK
+        text status
+        text created_at
+    }
+    applications {
+        integer id PK
+        text name
+        text phone
+        text email
+        text business_name
+        integer category_id FK
+        integer chapter_id FK
+        text about
+        text reference_name
+        text programme
+        text status
+        text notes
+        integer reviewed_by FK
+        integer user_id FK
+        text created_at
+    }
+    meetings {
+        integer id PK
+        integer chapter_id FK
+        text meeting_date
+        text start_time
+        text checkin_code
+        text status
+        text notes
+    }
+    attendance {
+        integer id PK
+        integer meeting_id FK
+        integer user_id FK
+        text status
+        text checked_in_at
+    }
+    referrals {
+        integer id PK
+        integer from_user FK
+        integer to_user FK
+        text contact_name
+        text contact_phone
+        text details
+        text temperature
+        text status
+        text created_at
+        text updated_at
+    }
+    tyfcb {
+        integer id PK
+        integer user_id FK
+        integer thanked_user_id FK
+        integer referral_id FK
+        integer amount
+        text notes
+        text created_at
+    }
+    one_to_ones {
+        integer id PK
+        integer user_a FK
+        integer user_b FK
+        text met_on
+        text notes
+        text created_at
+    }
+    payments {
+        integer id PK
+        integer user_id FK
+        text payer_name
+        text purpose
+        integer amount
+        text mode
+        text reference
+        text status
+        integer city_id FK
+        integer chapter_id FK
+        text gateway_order_id
+        integer recorded_by FK
+        text created_at
+        text paid_at
+    }
+    ledger {
+        integer id PK
+        integer payment_id FK
+        text party
+        integer city_id FK
+        integer chapter_id FK
+        integer amount
+        text period
+        text created_at
+    }
+    payouts {
+        integer id PK
+        integer city_id FK
+        text period
+        integer amount
+        text reference
+        text paid_at
+    }
+    enquiries {
+        integer id PK
+        integer member_id FK
+        text name
+        text phone
+        text message
+        text status
+        text created_at
+        text updated_at
+    }
+    notifications {
+        integer id PK
+        integer user_id FK
+        text title
+        text body
+        integer is_read
+        text created_at
+    }
+    audit_log {
+        integer id PK
+        integer user_id
+        text action
+        text entity
+        integer entity_id
+        text created_at
+    }
+    sponsors {
+        integer id PK
+        text name
+        text kind
+        text contact_name
+        text phone
+        text email
+        text notes
+        integer active
+        text created_at
+    }
+    programme_surveys {
+        integer id PK
+        integer user_id FK
+        text stage
+        text survey_date
+        integer monthly_sales
+        integer monthly_income
+        integer employees
+        integer has_bank_account
+        integer has_udyam
+        integer uses_upi
+        integer has_gst
+        integer online_presence
+        text status_text
+        integer confidence
+        text notes
+        integer recorded_by FK
+        text created_at
+    }
+    programme_outcomes {
+        integer id PK
+        integer user_id FK
+        text kind
+        text outcome_date
+        integer amount
+        integer quantity
+        text details
+        integer verified
+        integer recorded_by FK
+        text created_at
+    }
+    users ||--o{ cities : "partner_user_id"
+    cities ||--o{ chapters : "city_id"
+    sponsors ||--o{ users : "sponsor_id"
+    users ||--o{ users : "mentor_id"
+    cities ||--o{ users : "city_id"
+    chapters ||--o{ users : "chapter_id"
+    categories ||--o{ users : "category_id"
+    users ||--o{ visitors : "invited_by"
+    chapters ||--o{ visitors : "chapter_id"
+    users ||--o{ applications : "user_id"
+    users ||--o{ applications : "reviewed_by"
+    chapters ||--o{ applications : "chapter_id"
+    categories ||--o{ applications : "category_id"
+    chapters ||--o{ meetings : "chapter_id"
+    users ||--o{ attendance : "user_id"
+    meetings ||--o{ attendance : "meeting_id"
+    users ||--o{ referrals : "to_user"
+    users ||--o{ referrals : "from_user"
+    referrals ||--o{ tyfcb : "referral_id"
+    users ||--o{ tyfcb : "thanked_user_id"
+    users ||--o{ tyfcb : "user_id"
+    users ||--o{ one_to_ones : "user_b"
+    users ||--o{ one_to_ones : "user_a"
+    users ||--o{ payments : "recorded_by"
+    chapters ||--o{ payments : "chapter_id"
+    cities ||--o{ payments : "city_id"
+    users ||--o{ payments : "user_id"
+    chapters ||--o{ ledger : "chapter_id"
+    cities ||--o{ ledger : "city_id"
+    payments ||--o{ ledger : "payment_id"
+    cities ||--o{ payouts : "city_id"
+    users ||--o{ enquiries : "member_id"
+    users ||--o{ notifications : "user_id"
+    users ||--o{ programme_surveys : "recorded_by"
+    users ||--o{ programme_surveys : "user_id"
+    users ||--o{ programme_outcomes : "recorded_by"
+    users ||--o{ programme_outcomes : "user_id"

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ s.brand_name }}{% endblock %}</title>
+<meta name="description" content="{{ s.tagline }}">
+<link rel="icon" href="/app/icon.svg" type="image/svg+xml">
+<style>
+  :root { --brand: {{ s.primary_color }}; --accent: {{ s.accent_color }}; --ink: #101828; --muted: #5b6472;
+          --line: #e6e8ee; --bg: #f6f7f9; --card: #fff;
+          --tint: color-mix(in srgb, var(--brand) 8%, #fff);
+          --shadow: 0 1px 2px rgba(16,24,40,.04), 0 2px 8px rgba(16,24,40,.04);
+          --shadow-lg: 0 14px 36px rgba(16,24,40,.12); }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink);
+         background: #fff; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { letter-spacing: -.02em; line-height: 1.2; }
+  a { color: var(--brand); }
+  :focus-visible { outline: 2.5px solid color-mix(in srgb, var(--brand) 55%, #6ea8ff); outline-offset: 2px; border-radius: 6px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+
+  header { position: sticky; top: 0; z-index: 20; background: rgba(255,255,255,.85); border-bottom: 1px solid var(--line);
+           backdrop-filter: saturate(1.8) blur(14px); -webkit-backdrop-filter: saturate(1.8) blur(14px); }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; height: 66px; gap: 16px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 750; font-size: 18px; color: var(--ink); text-decoration: none; letter-spacing: -.01em; }
+  .brand img { height: 36px; }
+  .logo-dot { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(150deg, var(--brand), color-mix(in srgb, var(--brand) 60%, #000));
+              color: #fff; display: grid; place-items: center; font-weight: 800; flex: none; }
+  .logo-dot.sm { width: 24px; height: 24px; border-radius: 7px; font-size: 13px; display: inline-grid; vertical-align: middle; }
+  nav.main-nav { display: flex; align-items: center; gap: 4px; }
+  nav.main-nav a { padding: 8px 12px; border-radius: 9px; text-decoration: none; color: var(--muted); font-weight: 550; font-size: 15px; transition: background .15s, color .15s; }
+  nav.main-nav a:hover { background: var(--bg); color: var(--ink); }
+  nav.main-nav a.on { color: var(--brand); background: var(--tint); }
+  nav.main-nav a.btn { color: #fff; margin-left: 8px; padding: 9px 18px; }
+  .menu { display: none; }
+  .menu summary { list-style: none; cursor: pointer; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line); }
+  .menu summary::-webkit-details-marker { display: none; }
+  .menu summary svg { width: 22px; height: 22px; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+  .menu .sheet { position: absolute; left: 12px; right: 12px; top: 72px; background: #fff; border: 1px solid var(--line); border-radius: 16px;
+                 box-shadow: var(--shadow-lg); padding: 8px; display: grid; animation: drop .18s ease-out; }
+  .menu .sheet a { padding: 12px 14px; border-radius: 10px; text-decoration: none; color: var(--ink); font-weight: 600; }
+  .menu .sheet a:hover, .menu .sheet a.on { background: var(--tint); color: var(--brand); }
+  .menu .sheet a.btn { color: #fff; margin-top: 6px; text-align: center; }
+  @keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--brand); color: #fff; padding: 12px 22px;
+         border-radius: 11px; text-decoration: none; font-weight: 650; border: 1.5px solid transparent; cursor: pointer; font-size: 15px;
+         box-shadow: 0 1px 2px rgba(16,24,40,.1); transition: filter .15s, transform .1s, background .15s; }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:active { transform: translateY(1px); }
+  .btn.alt { background: #fff; color: var(--brand); border-color: color-mix(in srgb, var(--brand) 40%, #fff); }
+  .btn.alt:hover { background: var(--tint); filter: none; }
+  .btn:disabled { opacity: .6; cursor: default; }
+  footer { border-top: 1px solid var(--line); margin-top: 80px; padding: 30px 0; color: var(--muted); font-size: 14px; background: var(--bg); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 18px; justify-content: space-between; align-items: center; }
+  footer .fbrand { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink); }
+  footer .fbrand img { height: 24px; }
+  .card { border: 1px solid var(--line); border-radius: 16px; padding: 24px; background: var(--card); box-shadow: var(--shadow); }
+  a.card { transition: box-shadow .2s, transform .2s, border-color .2s; }
+  a.card:hover { box-shadow: var(--shadow-lg); transform: translateY(-2px); border-color: color-mix(in srgb, var(--brand) 25%, var(--line)); }
+  label { display: block; font-weight: 600; font-size: 14px; margin: 16px 0 6px; }
+  input, select, textarea { width: 100%; padding: 12px 13px; border: 1.5px solid #d6dbe3; border-radius: 11px; font: inherit; background: #fff; color: inherit;
+                            transition: border-color .15s, box-shadow .15s; }
+  input:focus, select:focus, textarea:focus { outline: 0; border-color: var(--brand); box-shadow: 0 0 0 4px var(--tint); }
+  select:disabled { background: var(--bg); color: var(--muted); }
+  textarea { min-height: 96px; resize: vertical; }
+  .msg { margin-top: 14px; padding: 12px 14px; border-radius: 11px; display: none; }
+  .msg.ok { display: block; background: #e7f6ec; color: #1d6b38; }
+  .msg.err { display: block; background: #fdecec; color: #9c1c1c; }
+  .form-page { max-width: 640px; margin: 48px auto; }
+  .form-page > h1 { font-size: clamp(28px, 4vw, 38px); margin: 0 0 8px; }
+  .form-page form .btn[type=submit], .form-page form > .btn { width: 100%; margin-top: 22px; padding: 14px; }
+  @media (max-width: 860px) { nav.main-nav { display: none; } .menu { display: block; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
+</style>
+{% block head %}{% endblock %}
+</head>
+<body>
+{% set links = [('/directory', 'Find a business'), ('/women-and-youth', 'Women &amp; youth'), ('/chapters', 'Find a chapter'), ('/visit', 'Visit a meeting'), ('/app/', 'Member login')] %}
+<header><div class="wrap">
+  <a class="brand" href="/">
+    {% if s.logo_url %}<img src="{{ s.logo_url }}" alt="{{ s.brand_name }} logo">
+    {% else %}<span class="logo-dot">{{ s.brand_name[:1] }}</span>{% endif %}
+    {{ s.brand_name }}
+  </a>
+  <nav class="main-nav" aria-label="Main">
+    {% for href, text in links %}<a href="{{ href }}" class="{{ 'on' if request.path.startswith(href) }}">{{ text|safe }}</a>{% endfor %}
+    <a class="btn" href="/join">Apply to join</a>
+  </nav>
+  <details class="menu"><summary aria-label="Menu"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
+    <div class="sheet">
+      {% for href, text in links %}<a href="{{ href }}" class="{{ 'on' if request.path.startswith(href) }}">{{ text|safe }}</a>{% endfor %}
+      <a class="btn" href="/join">Apply to join</a>
+    </div>
+  </details>
+</div></header>
+<main>{% block content %}{% endblock %}</main>
+<footer><div class="wrap">
+  <span class="fbrand">{% if s.logo_url %}<img src="{{ s.logo_url }}" alt="">{% else %}<span class="logo-dot sm">{{ s.brand_name[:1] }}</span>{% endif %} © {{ s.brand_name }}</span>
+  <span>
+    {% if s.support_phone %}Call {{ s.support_phone }} · {% endif %}
+    {% if s.support_email %}<a href="mailto:{{ s.support_email }}">{{ s.support_email }}</a> · {% endif %}
+    {% if s.terms_url %}<a href="{{ s.terms_url }}">Terms</a> · {% endif %}
+    {% if s.privacy_url %}<a href="{{ s.privacy_url }}">Privacy</a>{% endif %}
+  </span>
+</div></footer>
+<script>
+async function postJSON(url, data) {
+  const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Something went wrong');
+  return j;
+}
+function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function formData(form) { return Object.fromEntries(new FormData(form).entries()); }
+function showMsg(el, text, ok) { el.textContent = text; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

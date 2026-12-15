@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block head %}
+<style>
+  .hero { position: relative; overflow: hidden; color: #fff; padding: 96px 0 112px;
+          background: radial-gradient(70% 90% at 95% 0%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 60%),
+                      radial-gradient(50% 70% at 0% 100%, rgba(255,255,255,.08), transparent 70%),
+                      linear-gradient(160deg, var(--brand), color-mix(in srgb, var(--brand) 45%, #050a18)); }
+  .hero::after { content: ""; position: absolute; right: -120px; top: -120px; width: 460px; height: 460px; border-radius: 50%;
+                 border: 70px solid rgba(255,255,255,.04); pointer-events: none; }
+  .hero .wrap { position: relative; z-index: 1; }
+  .hero .eyebrow { display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18);
+                   padding: 6px 14px; border-radius: 99px; font-size: 13px; font-weight: 600; margin-bottom: 22px; }
+  .hero .eyebrow i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .hero h1 { font-size: clamp(34px, 5.4vw, 58px); line-height: 1.06; margin: 0 0 18px; max-width: 780px; font-weight: 750; }
+  .hero p { font-size: 19px; opacity: .86; max-width: 600px; margin: 0 0 32px; }
+  .hero .btn { background: var(--accent); color: #1c2230; margin: 0 10px 10px 0; padding: 14px 24px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+  .hero .btn.alt { background: rgba(255,255,255,.08); color: #fff; border-color: rgba(255,255,255,.4); box-shadow: none; }
+  .hero .btn.alt:hover { background: rgba(255,255,255,.16); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: -52px; position: relative; z-index: 2; }
+  .stat { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 22px; box-shadow: var(--shadow-lg); }
+  .stat b { display: block; font-size: 30px; font-weight: 800; color: var(--ink); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 14px; }
+  h2 { font-size: clamp(26px, 3vw, 32px); margin: 80px 0 24px; }
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; counter-reset: step; }
+  .steps .card b { display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 10px; border-radius: 10px;
+                   background: var(--tint); color: var(--brand); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+  .steps .card h3 { margin: 14px 0 6px; font-size: 19px; }
+  .steps .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  .cta { margin-top: 80px; border-radius: 22px; padding: 40px; display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap;
+         background: radial-gradient(60% 120% at 100% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 60%), var(--tint);
+         border: 1px solid color-mix(in srgb, var(--brand) 14%, var(--line)); }
+  @media (max-width: 800px) { .stats, .steps { grid-template-columns: repeat(2, 1fr); } .hero { padding: 64px 0 96px; } .cta { padding: 28px; } }
+</style>
+{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap">
+  <span class="eyebrow"><i></i>One seat per profession in every chapter</span>
+  <h1>{{ s.tagline }}</h1>
+  <p>Meet local business owners every week, pass each other genuine referrals, and track the business you win together.</p>
+  <a class="btn" href="/visit">Visit a meeting free</a>
+  <a class="btn alt" href="/chapters">Find a chapter near you</a>
+</div></section>
+<div class="wrap">
+  <div class="stats">
+    <div class="stat"><b>{{ "{:,}".format(stats.members) }}</b><span>Members</span></div>
+    <div class="stat"><b>{{ stats.chapters }}</b><span>Chapters</span></div>
+    <div class="stat"><b>{{ stats.cities }}</b><span>Cities</span></div>
+    <div class="stat"><b>{{ s.currency_symbol }}{{ "{:,}".format(stats.business) }}</b><span>Business closed by members</span></div>
+  </div>
+
+  <h2>How it works</h2>
+  <div class="steps">
+    <div class="card"><b>Step 1</b><h3>Visit</h3><p>Join one weekly breakfast meeting as a guest. No cost, no commitment.</p></div>
+    <div class="card"><b>Step 2</b><h3>Apply</h3><p>Only one member per profession in each chapter, so your seat is yours alone.</p></div>
+    <div class="card"><b>Step 3</b><h3>Give referrals</h3><p>Pass leads to fellow members and log them in the app.</p></div>
+    <div class="card"><b>Step 4</b><h3>Grow</h3><p>Members refer business back to you. Track every rupee closed.</p></div>
+  </div>
+
+  <h2>For women and young entrepreneurs</h2>
+  <div class="steps" style="grid-template-columns:repeat(2,1fr)">
+    <div class="card"><b>Udyamini</b><h3>Grow the business you already run</h3><p>A seat beside established business owners, a mentor, coaching and help with loans in your own name. Launch offer {{ s.currency_symbol }}{{ "{:,}".format(s.udyamini_fee) }} a year.</p>
+      <p style="margin-top:12px"><a href="/join?programme=udyamini">Apply for Udyamini →</a></p></div>
+    <div class="card"><b>Yuva</b><h3>Your first customer, mentor and loan</h3><p>For 18–30 year olds starting a business or looking for work: mentoring, internships with members and first orders. Launch offer {{ s.currency_symbol }}{{ "{:,}".format(s.yuva_fee) }} a year.</p>
+      <p style="margin-top:12px"><a href="/join?programme=yuva">Apply for Yuva →</a></p></div>
+  </div>
+
+  <div class="cta">
+    <div><h2 style="margin:0 0 6px">Membership: {{ s.currency_symbol }}{{ "{:,}".format(s.annual_fee) }} a year</h2>
+      <span style="color:var(--muted)">Plus a one-time joining fee of {{ s.currency_symbol }}{{ "{:,}".format(s.joining_fee) }}.</span></div>
+    <a class="btn" href="/join">Apply to join</a>
+  </div>
+</div>
+{% endblock %}

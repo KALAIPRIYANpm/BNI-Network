@@ -1,0 +1,37 @@
+digraph L {
+  graph [rankdir=LR, fontname="Helvetica", fontsize=22, nodesep=0.45, ranksep=1.0, pad=0.4,
+         label="Logical model: how the main entities relate (1 ── N = one to many)", labelloc=t];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=13, margin="0.18,0.10", color="#0B2344"];
+  edge [fontname="Helvetica", fontsize=10.5, color="#55657A", fontcolor="#33415C", arrowhead=crow, arrowtail=tee, dir=both];
+
+  City [fillcolor="#E7ECF3", label="City\n(partner, franchise)"];
+  Chapter [fillcolor="#E7ECF3", label="Chapter\nmixed / women / campus"];
+  Category [fillcolor="#E7ECF3", label="Category\n(163 + starter)"];
+  User [fillcolor="#C9D6E8", label="User / Member\nrole: HQ, partner, leader, member\nprogramme: business, Udyamini, Yuva", penwidth=2];
+  Visitor [fillcolor="#FFF4E5"]; Application [fillcolor="#FFF4E5"];
+  Meeting [fillcolor="#EAF6EE"]; Attendance [fillcolor="#EAF6EE"];
+  Referral [fillcolor="#FDECEC"]; TYFCB [fillcolor="#FDECEC", label="Thank-you for\nclosed business"]; OneToOne [fillcolor="#FDECEC", label="One-to-one"]; Enquiry [fillcolor="#FDECEC", label="Customer enquiry"];
+  Payment [fillcolor="#F3EEFB"]; Ledger [fillcolor="#F3EEFB", label="Ledger split\nHQ / partner / chapter"]; Payout [fillcolor="#F3EEFB", label="Partner payout"];
+  Sponsor [fillcolor="#FCE7F3", label="Sponsor\nlaunch offer / CSR / NGO"]; Survey [fillcolor="#FCE7F3", label="Survey\nbaseline / midline / endline"]; Outcome [fillcolor="#FCE7F3", label="Outcome\nloan, job, order..."];
+
+  City -> Chapter [label="has"];
+  User -> City [label="partner of", dir=forward, arrowhead=tee, style=dashed];
+  Chapter -> User [label="members"];
+  Category -> User [label="one per chapter"];
+  Chapter -> Visitor [label="books"];
+  Chapter -> Application [label="receives"];
+  Application -> User [label="approved into", arrowhead=tee];
+  Chapter -> Meeting [label="holds weekly"];
+  Meeting -> Attendance; User -> Attendance;
+  User -> Referral [label="gives / receives"];
+  Referral -> TYFCB [label="closes as", arrowhead=odot];
+  User -> OneToOne [label="meets"];
+  User -> Enquiry [label="gets from website"];
+  User -> Payment [label="pays"];
+  Payment -> Ledger [label="split into 3"];
+  City -> Payout [label="paid monthly"];
+  Sponsor -> User [label="funds seats"];
+  User -> User [label="mentors"];
+  User -> Survey [label="up to 3"];
+  User -> Outcome [label="achieves"];
+}
