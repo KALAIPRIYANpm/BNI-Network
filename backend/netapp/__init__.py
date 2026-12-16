@@ -10,7 +10,7 @@ from markupsafe import escape
 from werkzeug.security import generate_password_hash
 
 from . import api_admin, api_chapters, bootstrap, api_member, api_public, auth, reports, site, programmes
-from .db import BACKEND_DIR, close_db, execute, get_db, get_settings, init_db, one
+from .db import BACKEND_DIR, close_db, execute, get_db, get_settings, init_db, many, one
 from .errors import register_error_handlers
 from . import validation
 
@@ -130,6 +130,24 @@ def _register_cli(app):
         execute("INSERT INTO users(name, email, phone, password_hash, role) VALUES(?,?,?,?, 'super_admin')",
                 (name, email.lower(), phone, generate_password_hash(password)))
         click.echo(f"Super admin {email} created.")
+
+    @app.cli.command("reset-password")
+    @click.option("--email", required=True, help="Email (or mobile number) of the login to reset")
+    @click.option("--password", required=True)
+    def reset_password(email, password):
+        """Set a new password for an existing login and make sure it is active."""
+        if len(password) < 8:
+            raise click.ClickException("Password must be at least 8 characters")
+        user = auth._find_by_login(email)
+        if not user:
+            admins = [r["email"] for r in many(
+                "SELECT email FROM users WHERE role IN ('super_admin','partner','chapter_leader') "
+                "AND email IS NOT NULL ORDER BY id")]
+            raise click.ClickException(f"No login {email}. Admin logins in this database: "
+                                       + (", ".join(admins) or "none (use create-admin)"))
+        execute("UPDATE users SET password_hash = ?, status = 'active' WHERE id = ?",
+                (generate_password_hash(password), user["id"]))
+        click.echo(f"Password reset for {user['email'] or email} ({user['role']}).")
 
     @app.cli.command("import-roster")
     @click.argument("csv_path", type=click.Path(exists=True, dir_okay=False))
