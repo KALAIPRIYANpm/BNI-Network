@@ -1,9 +1,11 @@
 """Public endpoints: brand config for apps, chapter finder, visit booking, applications."""
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 
-from .auth import normalize_phone
+from .auth import normalize_phone, sms_configured
 from .db import execute, get_settings, many, one
 from .errors import ApiError, body, require, to_int
+from . import seats
+from .seats import taken_category_ids
 
 bp = Blueprint("public", __name__, url_prefix="/api")
 
@@ -16,7 +18,11 @@ def health():
 @bp.get("/config")
 def config():
     """Branding and fees. The mobile app and web pages theme themselves from this."""
-    return jsonify(get_settings(public_only=True))
+    cfg = get_settings(public_only=True)
+    # Which login methods the member app should offer.
+    cfg["otp_login"] = sms_configured() or bool(current_app.config.get("OTP_DEV_MODE"))
+    cfg["password_login"] = True
+    return jsonify(cfg)
 
 
 @bp.get("/public/chapters")
@@ -46,9 +52,7 @@ def public_categories():
     cats = many("SELECT id, code, name, industry_group, priority FROM categories WHERE active = 1 "
                 "ORDER BY industry_group, name")
     if chapter_id:
-        taken = {r["category_id"] for r in many(
-            "SELECT category_id FROM users WHERE chapter_id = ? AND status='active' AND category_id IS NOT NULL",
-            (to_int(chapter_id, "chapter_id"),))}
+        taken = taken_category_ids(to_int(chapter_id, "chapter_id"))
         for c in cats:
             c["taken"] = c["id"] in taken
     return jsonify(cats)
@@ -78,8 +82,7 @@ def apply():
         raise ApiError("Chapter not found", 404)
     if not one("SELECT id FROM categories WHERE id = ? AND active = 1", (category_id,)):
         raise ApiError("Category not found", 404)
-    if one("SELECT id FROM users WHERE chapter_id = ? AND category_id = ? AND status = 'active'",
-           (chapter_id, category_id)):
+    if seats.holder(chapter_id, category_id):
         raise ApiError("This category is already taken in that chapter. Please pick another chapter.", 409)
     if one("SELECT id FROM users WHERE phone = ?", (phone,)):
         raise ApiError("This mobile number is already registered as a member. Please log in to the app.", 409)

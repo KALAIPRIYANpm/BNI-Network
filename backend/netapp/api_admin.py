@@ -22,6 +22,7 @@ from .db import (DEFAULT_SETTINGS, audit, execute, get_db, get_settings, many, o
                  save_settings)
 from .errors import ApiError, body, pick, require, to_int
 from .payments import create_payment, mark_paid
+from .seats import check_seat
 from .stats import chapter_summary
 from .timeutil import local_now
 
@@ -217,6 +218,11 @@ def create_partner():
 
 
 # ---------------------------------------------------------------- chapters
+def _flag(v):
+    """1/0 from a checkbox, bool, number or text."""
+    return 1 if v in (True, 1, "1", "true", "on", "yes") else 0
+
+
 @bp.get("/chapters")
 @admin_only
 def list_chapters():
@@ -239,10 +245,11 @@ def create_chapter():
         raise ApiError("meeting_day must be a weekday name")
     if d.get("chapter_type", "mixed") not in CHAPTER_TYPES:
         raise ApiError("chapter_type must be mixed, women or campus")
-    cid = execute("INSERT INTO chapters(name, city_id, meeting_day, meeting_time, venue, status, chapter_type) "
-                  "VALUES(?,?,?,?,?,?,?)",
-                  (name.strip(), city_id, d.get("meeting_day", "Wednesday"), d.get("meeting_time", "07:30"),
-                   d.get("venue"), d.get("status", "forming"), d.get("chapter_type", "mixed")))
+    cid = execute("INSERT INTO chapters(name, city_id, meeting_day, meeting_time, venue, status, chapter_type, about, "
+                  "category_exclusive) VALUES(?,?,?,?,?,?,?,?,?)",
+                  (name.strip(), city_id, d.get("meeting_day") or "Wednesday", d.get("meeting_time") or "07:30",
+                   d.get("venue") or None, d.get("status") or "forming", d.get("chapter_type") or "mixed",
+                   d.get("about") or None, _flag(d.get("category_exclusive", 1))))
     audit(g.user["id"], "create_chapter", "chapters", cid)
     return jsonify(one("SELECT * FROM chapters WHERE id = ?", (cid,))), 201
 
@@ -251,7 +258,22 @@ def create_chapter():
 @admin_only
 def update_chapter(cid):
     check_chapter(cid)
-    d = pick(body(), ("name", "meeting_day", "meeting_time", "venue", "status", "chapter_type"))
+    d = pick(body(), ("name", "meeting_day", "meeting_time", "venue", "status", "chapter_type", "about",
+                      "category_exclusive"))
+    if "name" in d and not str(d["name"] or "").strip():
+        raise ApiError("Chapter name can't be empty")
+    if "category_exclusive" in d:
+        d["category_exclusive"] = _flag(d["category_exclusive"])
+        if d["category_exclusive"]:
+            clash = one("SELECT cat.name, COUNT(*) AS n FROM users u JOIN categories cat ON cat.id = u.category_id "
+                        "WHERE u.chapter_id = ? AND u.status = 'active' GROUP BY cat.id, cat.name HAVING COUNT(*) > 1 "
+                        "LIMIT 1", (cid,))
+            if clash:
+                raise ApiError(f"{clash['n']} members share the category {clash['name']}. Move one of them to "
+                               "another category before allowing only one member per category.", 409)
+    for k in ("venue", "about"):
+        if k in d and not d[k]:
+            d[k] = None
     if "chapter_type" in d and d["chapter_type"] not in CHAPTER_TYPES:
         raise ApiError("chapter_type must be mixed, women or campus")
     if "meeting_day" in d and d["meeting_day"] not in DAYS:
@@ -340,8 +362,8 @@ def list_applications():
         p.append(status)
     return jsonify(many(
         "SELECT a.*, ch.name AS chapter, c.name AS category, "
-        "(SELECT u.name FROM users u WHERE u.chapter_id = a.chapter_id AND u.category_id = a.category_id "
-        " AND u.status='active') AS category_taken_by "
+        "CASE WHEN ch.category_exclusive = 1 THEN (SELECT u.name FROM users u WHERE u.chapter_id = a.chapter_id "
+        " AND u.category_id = a.category_id AND u.status='active' LIMIT 1) END AS category_taken_by "
         "FROM applications a LEFT JOIN chapters ch ON ch.id = a.chapter_id "
         "LEFT JOIN categories c ON c.id = a.category_id WHERE 1=1" + s + " ORDER BY a.created_at DESC", p))
 
@@ -353,12 +375,19 @@ def approve_application(aid):
     if not a or a["status"] != "pending":
         raise ApiError("Application not found or already decided", 404)
     d = body()
-    chapter_id = int(d.get("chapter_id") or a["chapter_id"])
-    category_id = int(d.get("category_id") or a["category_id"])
+    chapter_id = d.get("chapter_id") or a["chapter_id"]
+    category_id = d.get("category_id") or a["category_id"]
+    if not chapter_id or not category_id:
+        raise ApiError("Pick a chapter and a category for this member")
+    chapter_id, category_id = to_int(chapter_id, "chapter_id"), to_int(category_id, "category_id")
     check_chapter(chapter_id)
+    programme = d.get("programme") or a.get("programme") or "business"
+    if programme not in PROGRAMMES:
+        raise ApiError("Programme must be business, udyamini or yuva")
     existing = one("SELECT * FROM users WHERE phone = ?", (a["phone"],))
     if existing and existing["status"] == "active":
         raise ApiError("A member with this phone number already exists", 409)
+    check_seat(chapter_id, category_id, existing["id"] if existing else None)
     if existing:
         execute("UPDATE users SET status='active', name=?, business_name=?, email=COALESCE(?, email), "
                 "chapter_id=?, category_id=?, about=COALESCE(?, about), role='member' WHERE id=?",
@@ -370,9 +399,6 @@ def approve_application(aid):
                       (a["phone"], a["email"], a["name"], a["business_name"], category_id, chapter_id, a["about"]))
     execute("UPDATE applications SET status='approved', reviewed_by=?, user_id=?, chapter_id=?, category_id=? "
             "WHERE id=?", (g.user["id"], uid, chapter_id, category_id, aid))
-    programme = d.get("programme") or a.get("programme") or "business"
-    if programme not in PROGRAMMES:
-        raise ApiError("Programme must be business, udyamini or yuva")
     sponsor_id = None
     if programme != "business":
         sponsor_id = d.get("sponsor_id") or (one("SELECT id FROM sponsors WHERE kind='launch_offer' AND active=1 "
@@ -411,9 +437,21 @@ def reject_application(aid):
 
 
 # ---------------------------------------------------------------- members
+def _member_in_scope(uid):
+    m = one("SELECT * FROM users WHERE id = ?", (uid,))
+    if not m:
+        raise ApiError("Member not found", 404)
+    if m["chapter_id"]:
+        check_chapter(m["chapter_id"])
+    elif g.user["role"] != "super_admin":
+        raise ApiError("That member is outside your area", 403)
+    return m
+
+
 MEMBER_LIST = ("SELECT u.id, u.name, u.phone, u.email, u.role, u.leader_title, u.business_name, u.status, "
                "u.membership_expires, u.created_at, u.category_id, cat.name AS category, u.chapter_id, "
                "u.programme, u.mentor_id, u.sponsor_id, "
+               "CASE WHEN u.password_hash IS NULL THEN 0 ELSE 1 END AS has_login, "
                "ch.name AS chapter, ci.name AS city FROM users u "
                "LEFT JOIN categories cat ON cat.id = u.category_id LEFT JOIN chapters ch ON ch.id = u.chapter_id "
                "LEFT JOIN cities ci ON ci.id = ch.city_id ")
@@ -427,8 +465,8 @@ def list_members():
         s += " AND u.chapter_id = ?"
         p.append(to_int(request.args["chapter_id"], "chapter_id"))
     if request.args.get("q"):
-        s += " AND (u.name LIKE ? OR u.business_name LIKE ? OR u.phone LIKE ?)"
-        p += [f"%{request.args['q']}%"] * 3
+        s += " AND (u.name LIKE ? OR u.business_name LIKE ? OR u.phone LIKE ? OR cat.name LIKE ?)"
+        p += [f"%{request.args['q'].strip()}%"] * 4
     if request.args.get("status"):
         s += " AND u.status = ?"
         p.append(request.args["status"])
@@ -443,11 +481,18 @@ def list_members():
 def create_member():
     d = body()
     name, phone, chapter_id = require(d, "name", "phone", "chapter_id")
+    chapter_id = to_int(chapter_id, "chapter_id")
     check_chapter(chapter_id)
+    phone = normalize_phone(phone)
+    if one("SELECT id FROM users WHERE phone = ?", (phone,)):
+        raise ApiError("A member with this mobile number already exists", 409)
+    category_id = to_int(d["category_id"], "category_id") if d.get("category_id") else None
+    check_seat(chapter_id, category_id)
     uid = execute("INSERT INTO users(phone, email, name, business_name, category_id, chapter_id, membership_expires) "
                   "VALUES(?,?,?,?,?,?,?)",
-                  (normalize_phone(phone), d.get("email") or None, name.strip(), d.get("business_name"),
-                   d.get("category_id"), chapter_id, d.get("membership_expires")))
+                  (phone, (d.get("email") or "").strip().lower() or None, name.strip(),
+                   (d.get("business_name") or "").strip() or None, category_id, chapter_id,
+                   d.get("membership_expires") or None))
     audit(g.user["id"], "create_member", "users", uid)
     return jsonify(one(MEMBER_LIST + "WHERE u.id = ?", (uid,))), 201
 
@@ -461,15 +506,29 @@ def update_member(uid):
     check_chapter(m["chapter_id"])
     d = pick(body(), ("name", "business_name", "email", "category_id", "chapter_id", "status",
                       "membership_expires", "leader_title", "role"))
+    for k in ("business_name", "email", "category_id", "membership_expires", "leader_title"):
+        if k in d and (d[k] is None or str(d[k]).strip() == ""):
+            d[k] = None                      # blank = cleared (an empty email would break the email check)
+    if d.get("email"):
+        d["email"] = str(d["email"]).strip().lower()
+    if "name" in d and not str(d["name"] or "").strip():
+        raise ApiError("Name can't be empty")
+    if not d.get("chapter_id", m["chapter_id"]):
+        raise ApiError("A member must belong to a chapter")
     if "chapter_id" in d:
         check_chapter(d["chapter_id"])
+    if {"category_id", "chapter_id", "status"} & d.keys() and d.get("status", m["status"]) == "active":
+        check_seat(d.get("chapter_id", m["chapter_id"]), d.get("category_id", m["category_id"]), uid)
     if "role" in d:
         if g.user["role"] != "super_admin" and d["role"] not in ("member", "chapter_leader"):
             raise ApiError("Only HQ can give that role", 403)
         if d["role"] not in ("member", "chapter_leader", "partner", "super_admin"):
             raise ApiError("Unknown role")
-    if "phone" in body():
+    if body().get("phone"):
         d["phone"] = normalize_phone(body()["phone"])
+        clash = one("SELECT name FROM users WHERE phone = ? AND id != ?", (d["phone"], uid))
+        if clash:
+            raise ApiError(f"That mobile number is already used by {clash['name']}", 409)
     if d:
         execute(f"UPDATE users SET {', '.join(k + ' = ?' for k in d)} WHERE id = ?", (*d.values(), uid))
         if d.get("status") == "inactive":
@@ -482,10 +541,7 @@ def update_member(uid):
 @admin_only
 def grant_admin_access(uid):
     """Give a chapter leader an email + password for the admin panel."""
-    m = one("SELECT * FROM users WHERE id = ?", (uid,))
-    if not m:
-        raise ApiError("Member not found", 404)
-    check_chapter(m["chapter_id"])
+    m = _member_in_scope(uid)
     d = body()
     email, password = require(d, "email", "password")
     if len(password) < 8:
@@ -578,14 +634,20 @@ def meeting_detail(mid):
 @bp.post("/meetings/<int:mid>/attendance")
 @admin_only
 def set_attendance(mid):
-    _meeting_in_scope(mid)
+    m = _meeting_in_scope(mid)
     d = body()
-    user_id, status = require(d, "user_id", "status")
-    if status not in ("present", "late", "absent", "substitute", "medical"):
+    user_id = to_int(require(d, "user_id")[0], "user_id")
+    status = d.get("status") or None
+    if status and status not in ("present", "late", "absent", "substitute", "medical"):
         raise ApiError("Unknown attendance status")
-    execute("INSERT INTO attendance(meeting_id, user_id, status) VALUES(?,?,?) "
-            "ON CONFLICT(meeting_id, user_id) DO UPDATE SET status = excluded.status", (mid, user_id, status))
-    return jsonify({"ok": True})
+    if not one("SELECT id FROM users WHERE id = ? AND chapter_id = ?", (user_id, m["chapter_id"])):
+        raise ApiError("That person is not a member of this chapter", 400)
+    if status is None:                      # "—": clear the mark
+        execute("DELETE FROM attendance WHERE meeting_id = ? AND user_id = ?", (mid, user_id))
+    else:
+        execute("INSERT INTO attendance(meeting_id, user_id, status) VALUES(?,?,?) "
+                "ON CONFLICT(meeting_id, user_id) DO UPDATE SET status = excluded.status", (mid, user_id, status))
+    return jsonify({"ok": True, "status": status})
 
 
 @bp.post("/meetings/<int:mid>/close")
@@ -692,6 +754,9 @@ def reject_payment(pid):
     p = one("SELECT * FROM payments WHERE id = ?", (pid,))
     if not p or p["status"] != "pending":
         raise ApiError("Only pending payments can be rejected", 400)
+    cities = scope_city_ids()
+    if cities is not None and p["city_id"] not in cities:
+        raise ApiError("That payment is outside your area", 403)
     execute("UPDATE payments SET status='failed' WHERE id = ?", (pid,))
     return jsonify({"ok": True})
 

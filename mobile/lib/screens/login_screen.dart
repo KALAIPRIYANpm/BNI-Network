@@ -15,14 +15,32 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _phone = TextEditingController();
   final _code = TextEditingController();
+  final _password = TextEditingController();
   bool _codeSent = false;
   bool _busy = false;
+  bool _useOtp = false; // password login unless the member switches to an SMS code
+  bool _showPassword = false;
 
   @override
   void dispose() {
     _phone.dispose();
     _code.dispose();
+    _password.dispose();
     super.dispose();
+  }
+
+  Future<void> _passwordLogin() async {
+    if (_phone.text.trim().length < 10) {
+      showMsg(context, 'Enter your 10-digit mobile number', error: true);
+      return;
+    }
+    if (_password.text.isEmpty) {
+      showMsg(context, 'Enter your password', error: true);
+      return;
+    }
+    setState(() => _busy = true);
+    await guard(context, () => context.read<AppState>().passwordLogin(_phone.text.trim(), _password.text));
+    if (mounted) setState(() => _busy = false);
   }
 
   Future<void> _send() async {
@@ -82,12 +100,28 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 36),
             TextField(
               controller: _phone,
-              enabled: !_codeSent,
+              enabled: !(_useOtp && _codeSent),
               keyboardType: TextInputType.phone,
               maxLength: 13,
               decoration: const InputDecoration(labelText: 'Mobile number', prefixText: '+91 ', counterText: ''),
             ),
-            if (_codeSent) ...[
+            if (!_useOtp) ...[
+              const SizedBox(height: 16),
+              TextField(
+                controller: _password,
+                obscureText: !_showPassword,
+                autofillHints: const [AutofillHints.password],
+                onSubmitted: (_) => _passwordLogin(),
+                decoration: InputDecoration(
+                  labelText: 'Password',
+                  suffixIcon: IconButton(
+                    icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility),
+                    onPressed: () => setState(() => _showPassword = !_showPassword),
+                  ),
+                ),
+              ),
+            ],
+            if (_useOtp && _codeSent) ...[
               const SizedBox(height: 16),
               TextField(
                 controller: _code,
@@ -99,14 +133,25 @@ class _LoginScreenState extends State<LoginScreen> {
             ],
             const SizedBox(height: 20),
             FilledButton(
-              onPressed: _busy ? null : (_codeSent ? _verify : _send),
+              onPressed: _busy ? null : (!_useOtp ? _passwordLogin : (_codeSent ? _verify : _send)),
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
               child: _busy
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : Text(_codeSent ? 'Log in' : 'Send code'),
+                  : Text(!_useOtp || _codeSent ? 'Log in' : 'Send code'),
             ),
-            if (_codeSent)
+            if (_useOtp && _codeSent)
               TextButton(onPressed: () => setState(() => _codeSent = false), child: const Text('Change number')),
+            if (app.otpLogin)
+              TextButton(
+                onPressed: () => setState(() {
+                  _useOtp = !_useOtp;
+                  _codeSent = false;
+                }),
+                child: Text(_useOtp ? 'Log in with a password instead' : 'Get a login code by SMS instead'),
+              ),
+            if (!_useOtp)
+              const Text('No password yet? Ask your chapter admin to give you an app login.',
+                  textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, fontSize: 13)),
             const SizedBox(height: 28),
             const Divider(),
             const SizedBox(height: 8),

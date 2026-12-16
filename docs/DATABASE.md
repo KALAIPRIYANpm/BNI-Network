@@ -33,7 +33,7 @@ Seven groups of entities:
 | City | Chapter | 1 to many | A city has several chapters |
 | User (partner) | City | 1 to many | A city partner can run one or more cities |
 | Chapter | User | 1 to many | A member belongs to one chapter |
-| Category | User | 1 to many, but only **one active member per category in each chapter** | Category exclusivity |
+| Category | User | 1 to many; a chapter can allow **only one active member per category** (`chapters.category_exclusive`) | Category exclusivity |
 | Chapter | Meeting | 1 to many | One meeting per chapter per date |
 | Meeting + User | Attendance | 1 row per member per meeting | Present, late, substitute, medical or absent |
 | User | Referral | 1 to many, as giver and as receiver | A member cannot refer to themselves |
@@ -54,7 +54,7 @@ Seven groups of entities:
 
 These hold even if someone writes to the database without going through the app:
 
-- **One seat per category:** unique index `ux_chapter_category` on (chapter, category) for active members.
+- **One seat per category (per chapter choice):** when `chapters.category_exclusive = 1`, the app allows one active member per category (`netapp/seats.py`); when 0, members may share a category.
 - **Allowed values:** every status, role, programme, chapter type, payment purpose and mode, survey stage and outcome kind is limited to its list by a CHECK rule.
 - **Money:** whole rupees; payments, payouts and TYFCB amounts above zero; sales, income and outcome amounts zero or more.
 - **No self-links:** no referral to yourself, no one-to-one with yourself, no mentoring yourself.

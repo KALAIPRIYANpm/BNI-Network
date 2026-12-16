@@ -108,10 +108,20 @@ function categorySelect(cats, selected, name = 'category_id') {
   return `<select name="${name}"><option value="">— Category —</option>${Object.entries(groups).map(([g, list]) =>
     `<optgroup label="${esc(g)}">${list.map(c => `<option value="${c.id}" ${c.id == selected ? 'selected' : ''} ${c.taken && c.id != selected ? 'disabled' : ''}>${esc(c.name)}${c.taken && c.id != selected ? ' (taken)' : ''}</option>`).join('')}</optgroup>`).join('')}</select>`;
 }
+const waLink = (phone, text) => `https://wa.me/${String(phone || '').replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
+async function copyText(text, msg = 'Copied') {
+  try { await navigator.clipboard.writeText(text); toast(msg); }
+  catch (e) { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); toast(msg); }
+}
+function download(name, text, type = 'text/csv') {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const csvCell = v => /[",\n]/.test(String(v ?? '')) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? '');
 function table(cols, rows, empty = 'Nothing here yet') {
   if (!rows.length) return `<div class="tbl-wrap"><div class="empty">${esc(empty)}</div></div>`;
   return `<div class="tbl-wrap"><table><thead><tr>${cols.map(c => `<th class="${c.num ? 'num' : ''}">${esc(c.h)}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map((r, i) => `<tr>${cols.map(c => `<td class="${c.num ? 'num' : ''}">${c.f(r, i)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    <tbody>${rows.map((r, i) => `<tr>${cols.map(c => `<td class="${c.num ? 'num' : ''}" data-label="${esc(c.h)}">${c.f(r, i)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 // ------------------------------------------------------------------ theme & auth
@@ -133,12 +143,15 @@ function loginView() {
   $('#app').innerHTML = `<div class="login"><form class="card" id="lf">
     <div class="row" style="font-size:15px">${logoHtml()}<b>${esc(S.cfg.brand_name)}</b></div>
     <h1>Admin login</h1><p class="muted">For HQ, city partners and chapter leaders.</p>
-    ${field('Email', '<input name="email" type="email" required autocomplete="username">')}
+    ${field('Email or mobile number', '<input name="login" type="text" required autocomplete="username" placeholder="you@example.com or 98765 43210">')}
     ${field('Password', '<input name="password" type="password" required autocomplete="current-password">')}
     <button class="btn" style="width:100%;margin-top:18px">Log in</button></form></div>`;
   $('#lf').onsubmit = async e => {
     e.preventDefault();
-    const r = await run(() => api('/api/auth/login', { method: 'POST', body: formValues(e.target) }));
+    const btn = $('button', e.target); btn.disabled = true;
+    let r;
+    try { r = await run(() => api('/api/auth/login', { method: 'POST', body: formValues(e.target) })); }
+    catch (err) { btn.disabled = false; return; }
     S.token = r.token; S.user = r.user;
     localStorage.setItem('adm_token', r.token); localStorage.setItem('adm_user', JSON.stringify(r.user));
     location.hash = '#dashboard'; render();
@@ -155,6 +168,9 @@ const ICONS = {
   programmes: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
   chapters: '<path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/>',
   meetings: '<rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
+  attendance: '<rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M8.5 15l2.2 2.2 4.8-4.8"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M17 6l3 3M14.5 8.5l2 2"/>',
+  upload: '<path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
   referrals: '<path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4z"/>',
   enquiries: '<path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/>',
   payments: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6 15h4"/>',
@@ -171,12 +187,12 @@ const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS
 const NAV = [
   ['Overview'], ['dashboard', 'Dashboard', 'all'], ['reports', 'Reports', 'all'],
   ['People'], ['applications', 'Applications', 'all'], ['visitors', 'Visitors', 'all'], ['members', 'Members', 'all'], ['programmes', 'Women & youth', 'all'],
-  ['Chapters'], ['chapters', 'Chapters', 'all'], ['meetings', 'Meetings', 'all'], ['referrals', 'Referrals', 'all'], ['enquiries', 'Website enquiries', 'all'],
+  ['Chapters'], ['chapters', 'Chapters', 'all'], ['meetings', 'Meetings', 'all'], ['attendance', 'Attendance', 'all'], ['referrals', 'Referrals', 'all'], ['enquiries', 'Website enquiries', 'all'],
   ['Money'], ['payments', 'Payments', 'all'], ['finance', 'Finance & payouts', 'partner'],
   ['Setup'], ['cities', 'Cities & partners', 'hq'], ['categories', 'Categories', 'hq'], ['settings', 'Branding & settings', 'hq'],
 ];
 const allowed = scope => scope === 'all' || (scope === 'partner' && isHQorPartner()) || (scope === 'hq' && isHQ());
-const NAV_OF = { meeting: 'meetings', participant: 'programmes' };
+const NAV_OF = { meeting: 'meetings', participant: 'programmes', chapter: 'chapters' };
 const skeleton = () => `<div class="top"><div class="sk" style="height:30px;width:220px"></div></div>
   <div class="cards">${'<div class="sk" style="height:84px"></div>'.repeat(4)}</div><div class="sk" style="height:320px"></div>`;
 
@@ -250,7 +266,7 @@ PAGES.dashboard = async main => {
     ${months.length ? `<div class="card" style="margin-bottom:18px"><b>Revenue by month (${isHQ() ? 'HQ share' : 'your share'})</b>
       <div class="bars" style="margin-bottom:24px">${months.map(m => `<div style="height:${Math.round(m.amount / max * 100)}%"><em>${money(m.amount)}</em><span>${esc(m.period)}</span></div>`).join('')}</div></div>` : ''}
     <h2>Chapters</h2>${table([
-      { h: 'Chapter', f: r => `<a href="#members/${r.id}">${esc(r.name)}</a>` }, { h: 'City', f: r => esc(r.city) },
+      { h: 'Chapter', f: r => `<a href="#chapter/${r.id}">${esc(r.name)}</a>` }, { h: 'City', f: r => esc(r.city) },
       { h: 'Status', f: r => pill(r.status) }, { h: 'Members', num: 1, f: r => r.members },
       { h: 'Referrals (90 days)', num: 1, f: r => r.referrals_90d }], d.chapters_table, 'No chapters yet')}`;
 };
@@ -420,13 +436,15 @@ function drawMembers(main, list, chs) {
       { h: 'Chapter', f: r => esc(r.chapter) },
       { h: 'Membership until', f: r => r.membership_expires ? (r.membership_expires < today ? pill('expired ' + r.membership_expires, 'red') : esc(r.membership_expires)) : pill('unpaid', 'amber') },
       { h: 'Status', f: r => pill(r.status) },
-      { h: '', f: r => `<div class="row"><button class="btn sm alt" data-e="${r.id}">Edit</button><button class="btn sm ghost" data-a="${r.id}">Admin access</button></div>` },
+      { h: 'App login', f: r => !r.phone ? pill('no mobile', 'red') : r.has_login ? pill('given', 'green') : pill('not given', 'amber') },
+      { h: '', f: r => `<div class="row"><button class="btn sm alt" data-e="${r.id}">Edit</button><button class="btn sm ghost" data-l="${r.id}" title="Give or reset the member app password">${icon('key')} Login</button>${['super_admin', 'partner'].includes(r.role) ? '' : `<button class="btn sm ghost" data-a="${r.id}">Admin access</button>`}</div>` },
     ], list, 'No members found')}`;
+  $$('[data-l]', main).forEach(b => (b.onclick = () => loginForm(list.find(m => m.id == b.dataset.l))));
   $$('[data-e]', main).forEach(b => (b.onclick = () => memberForm(list.find(m => m.id == b.dataset.e), chs)));
   $$('[data-a]', main).forEach(b => (b.onclick = () => {
     const m = list.find(x => x.id == b.dataset.a);
     modal('Admin panel access for ' + m.name, `<p class="muted">Gives this member an email login to the admin panel as a chapter leader.</p>
-      ${field('Leader title', `<select name="leader_title">${['President', 'Vice President', 'Secretary/Treasurer', 'Membership Committee', 'Visitor Host'].map(t => opt(t, t, m.leader_title)).join('')}</select>`)}
+      ${field('Leader title', `<select name="leader_title">${LEADER_TITLES.map(t => opt(t, t, m.leader_title)).join('')}</select>`)}
       ${field('Email', `<input name="email" type="email" value="${esc(m.email || '')}" required>`)}
       ${field('Temporary password (min 8 characters)', '<input name="password" type="text" required minlength="8">')}`,
       [{ label: 'Give access', onClick: async (f, close) => {
@@ -436,24 +454,52 @@ function drawMembers(main, list, chs) {
   }));
 }
 
+const LEADER_TITLES = ['President', 'Vice President', 'Secretary/Treasurer', 'Membership Committee', 'Visitor Host', 'Mentor Coordinator', 'Events Coordinator'];
+
+/** Give or reset a member's app password, then show it once with copy and WhatsApp buttons. */
+function loginForm(m) {
+  if (!m.phone) return toast('Add a mobile number for ' + m.name + ' first (Edit)', true);
+  modal('App login for ' + m.name, `<p class="muted">Members log in to the app with their mobile number <b>${esc(m.phone)}</b> and a password.
+      ${m.has_login ? '<br><b>This member already has a password.</b> A new one replaces it and logs them out of other phones.' : ''}</p>
+    ${field('Password (leave blank to create one)', '<input name="password" type="text" minlength="6" autocomplete="off" placeholder="e.g. kuvx-4827">')}`,
+    [{ label: m.has_login ? 'Reset password' : 'Create login', onClick: async (f, close) => {
+      const card = await run(() => api(`/api/admin/members/${m.id}/credentials`, { method: 'POST', body: formValues(f) }));
+      close(); showLoginCards([card]);
+    } }]);
+}
+
+/** Show freshly made logins once: copy, WhatsApp or download. Re-renders the page behind so login status updates. */
+function showLoginCards(cards) {
+  render();
+  const all = cards.map(c => c.message).join('\n\n');
+  modal(cards.length === 1 ? 'Login ready' : `${cards.length} logins ready`, `<p class="muted">Passwords are shown only now. Share them privately, by WhatsApp or in person.</p>
+    <div class="cred-list">${cards.map((c, i) => `<div class="cred"><div><b>${esc(c.name)}</b><br><span class="muted">${esc(c.phone)}</span></div>
+      <code class="pw">${esc(c.password)}</code><div class="row"><button type="button" class="btn sm ghost" data-cp="${i}">Copy</button>
+      <a class="btn sm alt" target="_blank" rel="noopener" href="${esc(waLink(c.phone, c.message))}">WhatsApp</a></div></div>`).join('') || '<div class="empty">Everyone already has a login.</div>'}</div>`,
+    cards.length ? [{ label: 'Download list', cls: 'ghost', onClick: async () => download('member-logins.csv', 'Name,Mobile,Password,App link\n' + cards.map(c => [c.name, c.phone, c.password, c.app_url].map(csvCell).join(',')).join('\n')) },
+      { label: 'Copy all', onClick: async () => copyText(all, 'All logins copied') }] : []);
+  $$('[data-cp]').forEach(b => (b.onclick = () => copyText(cards[+b.dataset.cp].message, 'Login message copied')));
+}
+
 async function memberForm(m, chs, chapterId) {
   const chId = m?.chapter_id || chapterId || chs[0]?.id;
   const cats = await categoriesFor(chId);
   const { form } = modal(m ? 'Edit ' + m.name : 'Add member', `
     <div class="grid2">${field('Full name', `<input name="name" value="${esc(m?.name || '')}" required>`)}
-    ${field('Mobile', `<input name="phone" value="${esc(m?.phone || '')}" required ${m ? 'readonly' : ''}>`)}
+    ${field('Mobile (used to log in)', `<input name="phone" inputmode="tel" value="${esc(m?.phone || '')}" ${m ? '' : 'required'} placeholder="98765 43210">`)}
     ${field('Business name', `<input name="business_name" value="${esc(m?.business_name || '')}">`)}
     ${field('Email', `<input name="email" type="email" value="${esc(m?.email || '')}">`)}
     ${field('Chapter', `<select name="chapter_id">${chs.map(c => opt(c.id, c.name, chId)).join('')}</select>`)}
     <div class="field" id="catf"><label>Category</label>${categorySelect(cats, m?.category_id)}</div>
     ${field('Membership valid until', `<input name="membership_expires" type="date" value="${esc(m?.membership_expires || '')}">`)}
+    ${m ? field('Leader title', `<select name="leader_title"><option value="">— None —</option>${LEADER_TITLES.map(t => opt(t, t, m.leader_title)).join('')}</select>`) : ''}
     ${m ? field('Status', `<select name="status">${opt('active', 'Active', m.status)}${opt('inactive', 'Inactive (blocks app login)', m.status)}</select>`) : ''}
     ${m && isHQ() ? field('Role', `<select name="role">${['member', 'chapter_leader', 'partner', 'super_admin'].map(r => opt(r, r.replace('_', ' '), m.role)).join('')}</select>`) : ''}
     </div><p class="muted">Fees for new members are recorded under Payments.</p>`,
     [{ label: m ? 'Save' : 'Add member', onClick: async (f, close) => {
       const v = formValues(f);
       Object.keys(v).forEach(k => { if (v[k] === '') v[k] = null; });
-      if (m) { delete v.phone; await run(() => api('/api/admin/members/' + m.id, { method: 'PATCH', body: v }), 'Saved'); }
+      if (m) { if (!v.phone || v.phone === m.phone) delete v.phone; await run(() => api('/api/admin/members/' + m.id, { method: 'PATCH', body: v }), 'Saved'); }
       else await run(() => api('/api/admin/members', { method: 'POST', body: v }), 'Member added');
       close(); render();
     } }]);
@@ -463,34 +509,40 @@ async function memberForm(m, chs, chapterId) {
 }
 
 const CH_TYPE = { mixed: 'Mixed', women: 'Women-only', campus: 'Campus (college)' };
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+async function chapterForm(c) {
+  const cities = c ? [] : await api('/api/admin/cities');
+  if (!c && !cities.length) return toast('Add a city first (Cities & partners)', true);
+  modal(c ? 'Edit ' + c.name : 'Add chapter', `
+    ${field('Chapter name', `<input name="name" value="${esc(c?.name || '')}" required>`)}
+    ${c ? '' : field('City', `<select name="city_id">${cities.map(x => opt(x.id, x.name)).join('')}</select>`)}
+    <div class="grid2">${field('Meeting day', `<select name="meeting_day">${DAYS.map(d => opt(d, d, c?.meeting_day || 'Wednesday')).join('')}</select>`)}
+    ${field('Start time', `<input name="meeting_time" type="time" value="${esc(c?.meeting_time || '07:30')}">`)}</div>
+    ${field('Venue', `<input name="venue" value="${esc(c?.venue || '')}" placeholder="Hotel, hall or address">`)}
+    <div class="grid2">${field('Status', `<select name="status">${opt('forming', 'Forming', c?.status)}${opt('active', 'Active', c?.status)}${opt('closed', 'Closed', c?.status)}</select>`)}
+    ${field('Chapter type', `<select name="chapter_type">${Object.entries(CH_TYPE).map(([k, v]) => opt(k, v, c?.chapter_type || 'mixed')).join('')}</select>`)}</div>
+    ${field('About this chapter (shown to members)', `<textarea name="about" placeholder="Who we are, what we do, how meetings run…">${esc(c?.about || '')}</textarea>`)}
+    <label class="check"><input type="checkbox" name="category_exclusive" ${!c || c.category_exclusive ? 'checked' : ''}> Only one member per business category
+      <span class="muted">(untick if two members may share a category, e.g. two CAs)</span></label>`,
+    [{ label: 'Save', onClick: async (f, close) => {
+      const v = formValues(f);
+      v.category_exclusive = f.category_exclusive.checked ? 1 : 0;
+      await run(() => c ? api('/api/admin/chapters/' + c.id, { method: 'PATCH', body: v }) : api('/api/admin/chapters', { method: 'POST', body: v }), 'Saved');
+      close(); render();
+    } }]);
+}
 PAGES.chapters = async main => {
   const chs = await chapters(true);
-  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   main.innerHTML = `<div class="top"><h1>Chapters</h1>${isHQorPartner() ? '<button class="btn" id="add">Add chapter</button>' : ''}</div>
     ${table([
-      { h: 'Chapter', f: r => `<b>${esc(r.name)}</b><br><span class="muted">${esc(r.city)}</span>` },
+      { h: 'Chapter', f: r => `<a href="#chapter/${r.id}"><b>${esc(r.name)}</b></a><br><span class="muted">${esc(r.city)}</span>` },
       { h: 'Meets', f: r => `${esc(r.meeting_day)} ${esc(r.meeting_time)}<br><span class="muted">${esc(r.venue || '')}</span>` },
       { h: 'Status', f: r => pill(r.status) }, { h: 'Type', f: r => CH_TYPE[r.chapter_type] || 'Mixed' }, { h: 'Members', num: 1, f: r => r.members },
-      { h: '', f: r => `<div class="row"><button class="btn sm alt" data-e="${r.id}">Edit</button><button class="btn sm ghost" data-s="${r.id}">Seats</button><button class="btn sm ghost" data-r="${r.id}">Scores</button></div>` },
+      { h: '', f: r => `<div class="row"><a class="btn sm" href="#chapter/${r.id}">Open</a><button class="btn sm alt" data-e="${r.id}">Edit</button><button class="btn sm ghost" data-s="${r.id}">Seats</button><button class="btn sm ghost" data-r="${r.id}">Scores</button></div>` },
     ], chs, 'No chapters yet')}`;
-  const form = async c => {
-    const cities = c ? [] : await api('/api/admin/cities');
-    modal(c ? 'Edit ' + c.name : 'Add chapter', `
-      ${field('Chapter name', `<input name="name" value="${esc(c?.name || '')}" required>`)}
-      ${c ? '' : field('City', `<select name="city_id">${cities.map(x => opt(x.id, x.name)).join('')}</select>`)}
-      <div class="grid2">${field('Meeting day', `<select name="meeting_day">${days.map(d => opt(d, d, c?.meeting_day || 'Wednesday')).join('')}</select>`)}
-      ${field('Start time', `<input name="meeting_time" type="time" value="${esc(c?.meeting_time || '07:30')}">`)}</div>
-      ${field('Venue', `<input name="venue" value="${esc(c?.venue || '')}">`)}
-      <div class="grid2">${field('Status', `<select name="status">${opt('forming', 'Forming', c?.status)}${opt('active', 'Active', c?.status)}${opt('closed', 'Closed', c?.status)}</select>`)}
-      ${field('Chapter type', `<select name="chapter_type">${Object.entries(CH_TYPE).map(([k, v]) => opt(k, v, c?.chapter_type || 'mixed')).join('')}</select>`)}</div>`,
-      [{ label: 'Save', onClick: async (f, close) => {
-        const v = formValues(f);
-        await run(() => c ? api('/api/admin/chapters/' + c.id, { method: 'PATCH', body: v }) : api('/api/admin/chapters', { method: 'POST', body: v }), 'Saved');
-        close(); render();
-      } }]);
-  };
-  if ($('#add')) $('#add').onclick = () => form(null);
-  $$('[data-e]', main).forEach(b => (b.onclick = () => form(chs.find(c => c.id == b.dataset.e))));
+  if ($('#add')) $('#add').onclick = () => chapterForm(null);
+  $$('[data-e]', main).forEach(b => (b.onclick = () => chapterForm(chs.find(c => c.id == b.dataset.e))));
   $$('[data-s]', main).forEach(b => (b.onclick = async () => {
     const seats = await api(`/api/admin/chapters/${b.dataset.s}/seats`);
     const filled = seats.filter(s => s.member_id), core = seats.filter(s => s.priority === 'Core' && !s.member_id);
@@ -532,24 +584,197 @@ PAGES.meetings = async (main, chapterId) => {
 PAGES.meeting = async (main, id) => {
   const m = await api('/api/admin/meetings/' + id);
   const statuses = ['present', 'late', 'substitute', 'medical', 'absent'];
-  const here = m.attendance.filter(a => ['present', 'late', 'substitute'].includes(a.status)).length;
-  main.innerHTML = `<div class="top"><h1>${esc(m.chapter)} · ${esc(m.meeting_date)}</h1><div class="row">
+  const ATT = ['present', 'late', 'substitute', 'medical'];
+  const counts = () => {
+    const c = { here: 0, absent: 0, unmarked: 0 };
+    m.attendance.forEach(a => (ATT.includes(a.status) ? c.here++ : a.status === 'absent' ? c.absent++ : c.unmarked++));
+    return c;
+  };
+  const summary = () => { const c = counts(); return `${c.here} attended · ${c.absent} absent · ${c.unmarked} not marked · ${m.attendance.length} members`; };
+  const open = m.status === 'scheduled';
+  main.innerHTML = `<div class="top"><div><h1>${esc(m.chapter)} · ${esc(m.meeting_date)}</h1><div class="muted">Starts ${esc(m.start_time)} ${pill(m.status)}</div></div><div class="row">
       <a class="btn ghost" href="#meetings/${m.chapter_id}">Back</a>
-      ${m.status === 'scheduled' ? '<button class="btn alt" id="nc">New code</button><button class="btn" id="close">Close meeting</button>' : pill(m.status)}</div></div>
-    <div class="grid2" style="align-items:start">
-      <div class="card code-box"><div class="muted">Members scan this QR in the app, or type the code</div>
+      <a class="btn ghost" href="#attendance/${m.chapter_id}">Register</a>
+      <button class="btn ghost" id="edm">Edit / cancel</button>
+      ${open ? '<button class="btn alt" id="nc">New code</button><button class="btn" id="close">Close meeting</button>' : ''}</div></div>
+    <div class="meet-grid">
+      <div class="card code-box">${open ? `<div class="muted">Members scan this QR in the app, or type the code</div>
         <div id="qr"></div><div class="code">${esc(m.checkin_code)}</div>
-        <div class="muted">Starts ${esc(m.start_time)}. Late after ${esc(S.cfg.late_after_minutes ?? 10)} minutes.</div></div>
-      <div><h2 style="margin-top:0">Attendance: ${here} of ${m.attendance.length}</h2>
-      ${table([{ h: 'Member', f: r => `${esc(r.name)}<br><span class="muted">${esc(r.business_name || '')}</span>` },
-        { h: 'Checked in', f: r => r.checked_in_at ? esc(r.checked_in_at.slice(11, 16)) : '' },
-        { h: 'Status', f: r => `<select data-u="${r.user_id}"><option value="">—</option>${statuses.map(s => opt(s, s, r.status)).join('')}</select>` }],
-        m.attendance, 'No active members in this chapter')}</div></div>`;
-  drawQR(m.checkin_code);
-  $$('[data-u]', main).forEach(s => (s.onchange = () => s.value && run(() => api(`/api/admin/meetings/${id}/attendance`, { method: 'POST', body: { user_id: +s.dataset.u, status: s.value } }), 'Saved')));
+        <div class="muted">Late after ${esc(S.cfg.late_after_minutes ?? 10)} minutes.</div>` : `<div class="muted">This meeting is ${esc(m.status)}. You can still correct attendance.</div>`}
+        ${m.notes ? `<p style="text-align:left;margin-bottom:0"><b>Notes:</b> ${esc(m.notes)}</p>` : ''}</div>
+      <div><div class="top" style="margin-bottom:10px"><h2 style="margin:0" id="sum">${summary()}</h2></div>
+      <div class="row" style="margin-bottom:10px">
+        <div class="search-in">${icon('search')}<input id="q" type="search" placeholder="Find a member  ( / )"></div>
+        <button class="btn sm alt" data-bulk="present">Mark the rest present</button>
+        <button class="btn sm ghost" data-bulk="absent">Mark the rest absent</button></div>
+      <div id="att"></div></div></div>`;
+  const draw = (q = '') => {
+    const rows = m.attendance.filter(a => !q || (a.name + ' ' + (a.business_name || '')).toLowerCase().includes(q));
+    $('#att', main).innerHTML = table([{ h: 'Member', f: r => `${esc(r.name)}<br><span class="muted">${esc(r.business_name || '')}</span>` },
+      { h: 'Checked in', f: r => r.checked_in_at ? esc(String(r.checked_in_at).slice(11, 16)) : '' },
+      { h: 'Status', f: r => `<div class="seg" data-u="${r.user_id}">${statuses.map(s => `<button type="button" class="${r.status === s ? 'on ' + s : ''}" data-s="${s}" title="${s}">${s === 'substitute' ? 'Sub' : s === 'medical' ? 'Med' : s[0].toUpperCase() + s.slice(1)}</button>`).join('')}</div>` }],
+      rows, q ? 'No member matches' : 'No active members in this chapter');
+    $$('.seg', main).forEach(seg => seg.onclick = async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const a = m.attendance.find(x => x.user_id == seg.dataset.u);
+      const status = a.status === b.dataset.s ? null : b.dataset.s;      // clicking the current status clears it
+      await run(() => api(`/api/admin/meetings/${id}/attendance`, { method: 'POST', body: { user_id: a.user_id, status } }));
+      a.status = status;
+      $$('button', seg).forEach(x => (x.className = x.dataset.s === status ? 'on ' + status : ''));
+      $('#sum', main).textContent = summary();
+    });
+  };
+  draw();
+  if (open) drawQR(m.checkin_code);
+  $('#q', main).oninput = e => draw(e.target.value.trim().toLowerCase());
+  $$('[data-bulk]', main).forEach(b => (b.onclick = async () => {
+    const n = counts().unmarked;
+    if (!n) return toast('Everyone is already marked');
+    const r = await run(() => api(`/api/admin/meetings/${id}/attendance/bulk`, { method: 'POST', body: { status: b.dataset.bulk } }));
+    toast(`${r.marked} marked ${b.dataset.bulk}`); render();
+  }));
+  $('#edm').onclick = () => modal('Edit meeting', `<div class="grid2">${field('Start time', `<input type="time" name="start_time" value="${esc(m.start_time)}">`)}
+      ${field('Status', `<select name="status">${opt('scheduled', 'Scheduled', m.status)}${opt('closed', 'Closed', m.status)}${opt('cancelled', 'Cancelled (not counted)', m.status)}</select>`)}</div>
+      ${field('Notes (speaker, agenda, why cancelled…)', `<textarea name="notes">${esc(m.notes || '')}</textarea>`)}`,
+    [{ label: 'Save', onClick: async (f, close) => { await run(() => api('/api/admin/meetings/' + id, { method: 'PATCH', body: formValues(f) }), 'Saved'); close(); render(); } }]);
   if ($('#nc')) $('#nc').onclick = () => run(() => api(`/api/admin/meetings/${id}/new-code`, { method: 'POST' }), 'New code made').then(render);
-  if ($('#close')) $('#close').onclick = () => modal('Close meeting?', '<p>Members without a check-in will be marked absent.</p>',
+  if ($('#close')) $('#close').onclick = () => modal('Close meeting?', `<p>${counts().unmarked} members without a mark will be marked absent.</p>`,
     [{ label: 'Close meeting', onClick: async (f, close) => { await run(() => api(`/api/admin/meetings/${id}/close`, { method: 'POST' }), 'Meeting closed'); close(); render(); } }]);
+};
+
+// ------------------------------------------------------------------ chapter page
+PAGES.chapter = async (main, id) => {
+  if (!id) { location.hash = '#chapters'; return; }
+  const c = await api(`/api/admin/chapters/${id}/details`);
+  const kpi = (v, l) => `<div class="card kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`;
+  main.innerHTML = `<div class="top"><div><h1>${esc(c.name)}</h1><div class="muted">${esc(c.city)}${c.state ? ', ' + esc(c.state) : ''} · ${pill(c.status)} ${c.chapter_type !== 'mixed' ? pill(CH_TYPE[c.chapter_type], 'scheduled') : ''}</div></div>
+      <div class="row"><button class="btn ghost" id="ed">Edit</button><button class="btn ghost" id="imp">${icon('upload')} Import members</button>
+      <button class="btn alt" id="logins">${icon('key')} Give app logins</button><a class="btn" href="#attendance/${c.id}">${icon('attendance')} Attendance</a></div></div>
+    <div class="cards">${kpi(c.member_count, 'Active members')}${kpi(c.category_count, 'Business categories')}
+      ${kpi(c.attendance_pct_90d == null ? '–' : c.attendance_pct_90d + '%', 'Attendance (90 days)')}${kpi(c.meetings_held_90d, 'Meetings held (90 days)')}
+      ${kpi(c.referrals_90d, 'Referrals (90 days)')}${kpi(money(c.business_closed_total), 'Business closed')}
+      ${kpi(`${c.with_login} / ${c.member_count}`, 'Members with app login')}${c.pending_applications ? kpi(c.pending_applications, 'Applications waiting') : ''}</div>
+    <div class="chapter-grid">
+      <div class="card"><h2 style="margin-top:0">About</h2>${c.about ? `<p class="pre">${esc(c.about)}</p>` : '<p class="muted">No description yet. Use Edit to add one: members see it in the app.</p>'}
+        <table class="mini"><tr><td>Meets</td><td class="num">${esc(c.meeting_day)}s at ${esc(c.meeting_time)}</td></tr>
+        <tr><td>Venue</td><td class="num">${esc(c.venue || '—')}</td></tr>
+        <tr><td>Categories</td><td class="num">${c.category_exclusive ? 'One member per category' : 'Members may share a category'}</td></tr>
+        <tr><td>Started</td><td class="num">${esc(day(c.created_at))}</td></tr></table></div>
+      <div class="card"><h2 style="margin-top:0">Leadership team</h2>${c.leaders.length ? `<table class="mini">${c.leaders.map(l => `<tr><td><b>${esc(l.name)}</b><br><span class="muted">${esc(l.business_name || '')}</span></td><td class="num">${esc(l.leader_title || 'Leader')}</td></tr>`).join('')}</table>`
+        : '<p class="muted">No leaders yet. Open a member (Edit) and choose a leader title.</p>'}</div>
+      <div class="card"><h2 style="margin-top:0">Upcoming meetings</h2>${c.upcoming_meetings.length ? `<table class="mini">${c.upcoming_meetings.map(m => `<tr><td><a href="#meeting/${m.id}">${esc(m.meeting_date)}</a></td><td class="num">${esc(m.start_time)}</td></tr>`).join('')}</table>`
+        : `<p class="muted">None scheduled.</p><a class="btn sm alt" href="#meetings/${c.id}">Schedule meetings</a>`}
+        ${c.industry_groups.length ? `<h2>Industries</h2><table class="mini">${c.industry_groups.map(g => `<tr><td>${esc(g.group)}</td><td class="num">${g.categories}</td></tr>`).join('')}</table>` : ''}</div>
+    </div>
+    <div class="top" style="margin:22px 0 10px"><h2 style="margin:0">Members (${c.member_count})</h2>
+      <div class="row"><div class="search-in">${icon('search')}<input id="q" type="search" placeholder="Search name, business, category  ( / )"></div>
+      <a class="btn sm ghost" href="#members/${c.id}">Manage members</a></div></div>
+    <div id="mlist"></div>`;
+  const draw = q => {
+    const rows = c.members.filter(m => !q || [m.name, m.business_name, m.category, m.phone].join(' ').toLowerCase().includes(q));
+    $('#mlist', main).innerHTML = table([
+      { h: '#', num: 1, f: (r, i) => i + 1 },
+      { h: 'Member', f: r => `<b>${esc(r.name)}</b>${r.leader_title ? ' ' + pill(r.leader_title, 'approved') : ''}<br><span class="muted">${esc(r.business_name || '')}</span>` },
+      { h: 'Category', f: r => `${esc(r.category || '—')}<br><span class="muted">${esc(r.industry_group || '')}</span>` },
+      { h: 'Mobile', f: r => r.phone ? `<a href="tel:${esc(r.phone)}">${esc(r.phone)}</a>` : pill('missing', 'red') },
+      { h: 'App login', f: r => !r.phone ? '' : r.has_login ? pill('given', 'green') : `<button class="btn sm ghost" data-l="${r.id}">${icon('key')} Give</button>` }],
+      rows, q ? 'No member matches' : 'No members yet. Use Import members to load the chapter roster.');
+    $$('[data-l]', main).forEach(b => (b.onclick = () => loginForm(c.members.find(m => m.id == b.dataset.l))));
+  };
+  draw('');
+  $('#q', main).oninput = e => draw(e.target.value.trim().toLowerCase());
+  $('#ed').onclick = () => chapterForm(c);
+  $('#imp').onclick = () => importForm(c);
+  $('#logins').onclick = () => {
+    const missing = c.members.filter(m => m.phone && !m.has_login).length;
+    modal('Give app logins', `<p>Creates a password for <b>${missing}</b> member${missing === 1 ? '' : 's'} who ${missing === 1 ? 'has' : 'have'} a mobile number but no login yet.
+      Members then log in to the app with their mobile number and that password.</p>
+      ${c.without_phone ? `<p class="muted">${c.without_phone} member${c.without_phone === 1 ? ' has' : 's have'} no mobile number: add one under Members first.</p>` : ''}
+      <label class="check"><input type="checkbox" name="reset_all"> Also reset the passwords of members who already have one</label>`,
+      [{ label: 'Create logins', onClick: async (f, close) => {
+        const r = await run(() => api(`/api/admin/chapters/${c.id}/credentials`, { method: 'POST', body: { reset_all: f.reset_all.checked } }));
+        close(); showLoginCards(r.logins);
+      } }]);
+  };
+};
+
+/** Import a roster from a CSV file or pasted spreadsheet rows: preview first, then save. */
+function importForm(c) {
+  const { form } = modal('Import members into ' + c.name, `<p class="muted">Upload a CSV file (Excel: File › Save as › CSV) or paste rows copied from a spreadsheet.
+      The first row must name the columns: <b>Name</b>, <b>Phone</b>, <b>Category</b>, and optionally <b>Business</b>, <b>Email</b>, <b>Title</b>.
+      "Anand Raju (Ideal Drapes)" is read as name + business. Members already in the list (same mobile) are updated, not added twice.</p>
+    ${field('CSV file', '<input type="file" name="file" accept=".csv,.txt,text/csv">')}
+    ${field('…or paste here', '<textarea name="csv" rows="7" placeholder="Name,Phone,Category,Business\nAbhishek Thunga,9900066693,Digital & Virtual Tours,Turiya"></textarea>')}
+    <div id="imp-out"></div>`,
+    [{ label: 'Preview', cls: 'ghost', onClick: f => go(f, true) }, { label: 'Import', onClick: f => go(f, false) }]);
+  form.file.onchange = async () => { const file = form.file.files[0]; if (file) form.csv.value = await file.text(); };
+  const go = async (f, dry) => {
+    const text = f.csv.value;
+    if (!text.trim()) return toast('Choose a file or paste the rows first', true);
+    const r = await run(() => api(`/api/admin/chapters/${c.id}/import`, { method: 'POST', body: { csv: text, dry_run: dry } }));
+    $('#imp-out', f).innerHTML = `<div class="card flat" style="margin-top:14px"><b>${dry ? 'Preview: nothing saved yet' : 'Import finished'}</b><br>
+      ${r.created} ${dry ? 'to add' : 'added'} · ${r.updated} ${dry ? 'to update' : 'updated'} · ${r.skipped} skipped${r.categories_created.length ? ` · ${r.categories_created.length} new categories` : ''}
+      ${r.rows.filter(x => x.notes.length || x.action === 'skipped').map(x => `<div class="muted" style="margin-top:6px">Line ${x.row} · ${esc(x.name)}: ${esc(x.notes.join('; ') || x.action)}</div>`).join('')}</div>`;
+    if (!dry) { toast(`${r.created} added, ${r.updated} updated`); setTimeout(render, 50); }
+  };
+}
+
+// ------------------------------------------------------------------ attendance register
+const MARK = { present: 'P', late: 'L', substitute: 'S', medical: 'M', absent: 'A' };
+const CYCLE = [null, 'present', 'late', 'absent', 'substitute', 'medical'];
+PAGES.attendance = async (main, chapterId) => {
+  const chs = await chapters();
+  if (!chs.length) { main.innerHTML = '<div class="top"><h1>Attendance</h1></div><div class="empty">No chapters yet.</div>'; return; }
+  chapterId = chapterId || chs[0].id;
+  const f = JSON.parse(sessionStorage.getItem('attf') || '{}');
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  f.to = f.to || iso(new Date()); f.from = f.from || iso(new Date(Date.now() - 90 * 864e5));
+  const qs = `from=${f.from}&to=${f.to}`;
+  const r = await api(`/api/admin/chapters/${chapterId}/attendance?${qs}`);
+  const ms = r.meetings;
+  const avg = (() => { const v = r.members.filter(u => u.attendance_pct != null); return v.length ? Math.round(v.reduce((a, u) => a + u.attendance_pct, 0) / v.length) : null; })();
+  const low = r.members.filter(u => u.attendance_pct != null && u.attendance_pct < 75).length;
+  const pctPill = p => p == null ? '<span class="muted">–</span>' : `<span class="pill ${p >= 90 ? 'green' : p >= 75 ? 'amber' : 'red'}">${p}%</span>`;
+  main.innerHTML = `<div class="print-head"><b>${esc(S.cfg.brand_name)}</b> · Attendance register · ${esc(r.chapter.name)} · ${esc(f.from)} to ${esc(f.to)}</div>
+    <div class="top"><h1>Attendance register</h1><div class="row no-print">
+      <button class="btn alt" id="dl">Download Excel</button><button class="btn ghost" id="pr">Print / PDF</button></div></div>
+    <div class="row no-print" style="margin-bottom:14px">
+      <select id="ch">${chs.map(c => opt(c.id, c.name, chapterId)).join('')}</select>
+      <label class="muted" style="margin:0">From</label><input type="date" id="ff" value="${esc(f.from)}">
+      <label class="muted" style="margin:0">To</label><input type="date" id="ft" value="${esc(f.to)}">
+      <a class="btn ghost" href="#meetings/${chapterId}">Meetings</a></div>
+    <div class="cards">
+      <div class="card kpi"><b>${ms.filter(m => m.status !== 'cancelled').length}</b><span>Meetings in these dates</span></div>
+      <div class="card kpi"><b>${avg == null ? '–' : avg + '%'}</b><span>Average attendance</span></div>
+      <div class="card kpi"><b>${low}</b><span>Members below 75%</span></div>
+      <div class="card kpi"><b>${r.members.length}</b><span>Active members</span></div></div>
+    <p class="muted no-print">Click a box to change it: blank → <b>P</b>resent → <b>L</b>ate → <b>A</b>bsent → <b>S</b>ubstitute → <b>M</b>edical → blank. Cancelled meetings are not counted.</p>
+    ${ms.length ? `<div class="tbl-wrap reg-wrap"><table class="reg"><thead><tr><th class="sticky-col">Member</th>
+      ${ms.map(m => `<th class="c ${m.status === 'cancelled' ? 'cancelled' : ''}" title="${esc(m.status)}"><a href="#meeting/${m.id}">${esc(m.meeting_date.slice(8))}/${esc(m.meeting_date.slice(5, 7))}</a></th>`).join('')}
+      <th class="num">Attended</th><th class="num">%</th></tr></thead>
+      <tbody>${r.members.map(u => `<tr><td class="sticky-col"><b>${esc(u.name)}</b><br><span class="muted">${esc(u.business_name || '')}</span></td>
+        ${ms.map(m => { const s = u.marks[m.id]; return `<td class="c"><button class="mk ${s || ''}" data-m="${m.id}" data-u="${u.id}" ${m.status === 'cancelled' ? 'disabled' : ''} title="${esc(s || 'not marked')}">${s ? MARK[s] : ''}</button></td>`; }).join('')}
+        <td class="num">${u.attended} / ${u.marked}</td><td class="num">${pctPill(u.attendance_pct)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td class="sticky-col"><b>Present</b></td>${ms.map(m => `<td class="c"><b>${m.status === 'cancelled' ? '–' : m.attended}</b></td>`).join('')}<td></td><td></td></tr></tfoot></table></div>`
+      : `<div class="empty">No meetings between these dates. <a href="#meetings/${chapterId}">Schedule meetings</a></div>`}`;
+  const save = patch => { sessionStorage.setItem('attf', JSON.stringify({ ...f, ...patch })); render(); };
+  $('#ch').onchange = e => (location.hash = '#attendance/' + e.target.value);
+  $('#ff').onchange = e => save({ from: e.target.value });
+  $('#ft').onchange = e => save({ to: e.target.value });
+  $('#pr').onclick = () => window.print();
+  $('#dl').onclick = async () => {
+    const blob = await run(() => api(`/api/admin/chapters/${chapterId}/attendance?${qs}&format=csv`));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `attendance-${f.from}-to-${f.to}.csv`; a.click();
+  };
+  $$('.mk', main).forEach(b => (b.onclick = async () => {
+    const u = r.members.find(x => x.id == b.dataset.u);
+    const next = CYCLE[(CYCLE.indexOf(u.marks[b.dataset.m] || null) + 1) % CYCLE.length];
+    b.disabled = true;
+    try {
+      await run(() => api(`/api/admin/meetings/${b.dataset.m}/attendance`, { method: 'POST', body: { user_id: u.id, status: next } }));
+      u.marks[b.dataset.m] = next; b.className = 'mk ' + (next || ''); b.textContent = next ? MARK[next] : ''; b.title = next || 'not marked';
+    } finally { b.disabled = false; }
+  }));
 };
 
 function drawQR(text) {

@@ -23,7 +23,9 @@ Admin endpoints are scoped: HQ sees all, a city partner sees their city, a chapt
 
 | Method | Path | What it does |
 |---|---|---|
-| POST | `/api/auth/login` | Admin login |
+| POST | `/api/auth/login` | Admin login: `login` (email or mobile number) + `password` |
+| POST | `/api/auth/password-login` | Member app login: `phone` + the `password` given by the chapter admin |
+| POST | `/api/auth/change-password` | `current_password` (if one is set) + `new_password`; returns a fresh token, other devices are logged out |
 | POST | `/api/auth/logout-all` | Invalidate every token for this user (e.g. lost phone). |
 | POST | `/api/auth/otp/request` | Otp request |
 | POST | `/api/auth/otp/verify` | Otp verify |
@@ -35,6 +37,7 @@ Admin endpoints are scoped: HQ sees all, a city partner sees their city, a chapt
 | GET | `/api/me` | Me |
 | PATCH | `/api/me` | Update me |
 | GET | `/api/me/dashboard` | Dashboard |
+| GET | `/api/chapter` | My chapter: about, schedule, leaders, members by category, upcoming meetings, attendance |
 | GET | `/api/meetings` | My meetings |
 | POST | `/api/meetings/checkin` | Checkin |
 | GET | `/api/members` | Directory |
@@ -68,6 +71,10 @@ Admin endpoints are scoped: HQ sees all, a city partner sees their city, a chapt
 | PATCH | `/api/admin/chapters/<int:cid>` | Update chapter |
 | GET | `/api/admin/chapters/<int:cid>/report` | Chapter report |
 | GET | `/api/admin/chapters/<int:cid>/seats` | Category seats: which are filled and by whom. |
+| GET | `/api/admin/chapters/<int:cid>/details` | Chapter page: about, leaders, members (with login status), meetings, attendance, KPIs |
+| GET | `/api/admin/chapters/<int:cid>/attendance` | Attendance register (`from`, `to`; `format=csv` to download) |
+| POST | `/api/admin/chapters/<int:cid>/credentials` | Give app logins to every member without one (`reset_all` to reset members' passwords too) |
+| POST | `/api/admin/chapters/<int:cid>/import` | Import a roster: `csv` text, `dry_run` (default true) to preview |
 | GET | `/api/admin/cities` | List cities |
 | POST | `/api/admin/cities` | Create city |
 | PATCH | `/api/admin/cities/<int:cid>` | Update city |
@@ -77,7 +84,9 @@ Admin endpoints are scoped: HQ sees all, a city partner sees their city, a chapt
 | GET | `/api/admin/meetings` | List meetings |
 | POST | `/api/admin/meetings` | Create meeting |
 | GET | `/api/admin/meetings/<int:mid>` | Meeting detail |
-| POST | `/api/admin/meetings/<int:mid>/attendance` | Set attendance |
+| PATCH | `/api/admin/meetings/<int:mid>` | Change start time, notes or status (scheduled / closed / cancelled) |
+| POST | `/api/admin/meetings/<int:mid>/attendance` | Set one member's attendance (`status: null` clears it) |
+| POST | `/api/admin/meetings/<int:mid>/attendance/bulk` | Mark `user_ids`, or everyone not yet marked, with one `status` |
 | POST | `/api/admin/meetings/<int:mid>/close` | Close meeting |
 | POST | `/api/admin/meetings/<int:mid>/new-code` | New code |
 | POST | `/api/admin/meetings/generate` | Create the next N weekly meetings on the chapter's meeting day. |
@@ -85,6 +94,7 @@ Admin endpoints are scoped: HQ sees all, a city partner sees their city, a chapt
 | POST | `/api/admin/members` | Create member |
 | PATCH | `/api/admin/members/<int:uid>` | Update member |
 | POST | `/api/admin/members/<int:uid>/admin-access` | Give a chapter leader an email + password for the admin panel. |
+| POST | `/api/admin/members/<int:uid>/credentials` | Set or reset a member's app password (generated if not given); returned once with a share message |
 | POST | `/api/admin/partners` | Create a city partner login and attach them to a city. |
 | GET | `/api/admin/payments` | List payments |
 | POST | `/api/admin/payments` | Record payment |

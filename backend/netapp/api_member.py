@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta
 
 from flask import Blueprint, g, jsonify, request
 
+from .api_chapters import chapter_overview
 from .auth import login_required
 from .db import execute, get_settings, many, one, programme_fees
 from .errors import ApiError, body, pick, require, to_int
@@ -48,8 +49,15 @@ def update_me():
                       "public_listing"))
     if "public_listing" in d:
         d["public_listing"] = 1 if d["public_listing"] in (True, 1, "1", "true") else 0
-    if "name" in d and not str(d["name"]).strip():
+    if "name" in d and not str(d["name"] or "").strip():
         raise ApiError("Name can't be empty")
+    for k in ("business_name", "about", "ideal_referral", "website", "photo_url", "email"):
+        if k in d and (d[k] is None or str(d[k]).strip() == ""):
+            d[k] = None                      # an empty email would break the email check; blank = cleared
+    if d.get("email"):
+        d["email"] = str(d["email"]).strip().lower()
+        if one("SELECT id FROM users WHERE lower(email) = ? AND id != ?", (d["email"], g.user["id"])):
+            raise ApiError("That email is already used by another account", 409)
     if d:
         sets = ", ".join(f"{k} = ?" for k in d)
         execute(f"UPDATE users SET {sets} WHERE id = ?", (*d.values(), g.user["id"]))
@@ -130,8 +138,8 @@ def update_enquiry(eid):
     execute("UPDATE enquiries SET status = ?, updated_at = datetime('now') WHERE id = ?", (status, eid))
     return jsonify(one("SELECT * FROM enquiries WHERE id = ?", (eid,)))
 
+# ---------------------------------------------------------------- directory -------------------------------------------------------------------- #
 
-# ---------------------------------------------------------------- directory
 @bp.get("/members")
 @login_required
 def directory():
@@ -272,6 +280,26 @@ def list_one_to_ones():
         "WHERE o.user_a = ? OR o.user_b = ? ORDER BY o.met_on DESC LIMIT 300", (uid, uid, uid)))
 
 
+# ---------------------------------------------------------------- my chapter
+@bp.get("/chapter")
+@login_required
+def my_chapter():
+    """The member's chapter: about, meeting schedule, leaders, members by category, attendance."""
+    cid = g.user["chapter_id"]
+    if not cid:
+        raise ApiError("You are not in a chapter yet", 404)
+    ch = one("SELECT ch.id, ch.name, ch.meeting_day, ch.meeting_time, ch.venue, ch.status, ch.chapter_type, ch.about, "
+             "ch.created_at, ci.name AS city, ci.state FROM chapters ch JOIN cities ci ON ci.id = ch.city_id "
+             "WHERE ch.id = ?", (cid,))
+    ov = chapter_overview(cid)
+    for m in ov["members"]:
+        m.pop("role", None)
+    for m in ov["leaders"]:
+        m.pop("role", None)
+    ov["my_attendance_pct"] = member_stats(g.user["id"]).get("attendance_rate")
+    return jsonify({**ch, **ov})
+
+
 # ---------------------------------------------------------------- meetings
 @bp.get("/meetings")
 @login_required
@@ -299,9 +327,14 @@ def checkin():
     start = datetime.combine(now.date(), datetime.strptime(m["start_time"], "%H:%M").time(), tzinfo=now.tzinfo)
     late = now > start + timedelta(minutes=int(get_settings()["late_after_minutes"]))
     status = "late" if late else "present"
-    execute("INSERT INTO attendance(meeting_id, user_id, status, checked_in_at) VALUES(?,?,?,?) "
-            "ON CONFLICT(meeting_id, user_id) DO NOTHING",
-            (m["id"], g.user["id"], status, now.isoformat(timespec="seconds")))
+    mark = one("SELECT status FROM attendance WHERE meeting_id = ? AND user_id = ?", (m["id"], g.user["id"]))
+    if not mark:
+        execute("INSERT INTO attendance(meeting_id, user_id, status, checked_in_at) VALUES(?,?,?,?) "
+                "ON CONFLICT(meeting_id, user_id) DO NOTHING",
+                (m["id"], g.user["id"], status, now.isoformat(timespec="seconds")))
+    elif mark["status"] == "absent":         # marked absent early by the admin, then actually arrived
+        execute("UPDATE attendance SET status = ?, checked_in_at = ? WHERE meeting_id = ? AND user_id = ?",
+                (status, now.isoformat(timespec="seconds"), m["id"], g.user["id"]))
     row = one("SELECT status, checked_in_at FROM attendance WHERE meeting_id = ? AND user_id = ?",
               (m["id"], g.user["id"]))
     return jsonify({"ok": True, "meeting_id": m["id"], **row})

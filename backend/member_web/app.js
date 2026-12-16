@@ -18,9 +18,8 @@ const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${Stri
 const waLink = (phone, text = '') => `https://wa.me/${String(phone).replace(/\D/g, '')}${text ? '?text=' + encodeURIComponent(text) : ''}`;
 const TONE = { green: 'green', present: 'green', closed: 'green', paid: 'green', approved: 'green', amber: 'amber', late: 'amber', contacted: 'amber', in_progress: 'amber', pending: 'amber', red: 'red', absent: 'red', lost: 'red', failed: 'red', hot: 'red', warm: 'amber' };
 const pill = (t, tone) => `<span class="pill ${tone || TONE[t] || ''}">${esc(label(t))}</span>`;
-const AV = ['#1F3864', '#0B6E4F', '#7A3E9D', '#B5452D', '#1C6E8C', '#8A5A00', '#355C7D', '#6C5B7B'];
+const AV = ['#1F3864', '#0B6E4F', '#6e358e', '#B5452D', '#1C6E8C', '#895900', '#355C7D', '#6C5B7B'];
 const avatar = (name, cls = '') => { const n = String(name || '?'); let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) % 997; return `<div class="av ${cls}" style="background:${AV[h % AV.length]}">${esc(n[0] || '?')}</div>`; };
-
 const I = {
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.4.2 4.2 1.9 4.9 4.9"/>',
@@ -120,7 +119,6 @@ const loading = () => '<div class="pad">' + '<div class="skeleton"></div>'.repea
 const empty = (text, ic = 'inbox') => `<div class="empty">${icon(ic)}<div>${esc(text)}</div></div>`;
 const bar = (title, back) => `<div class="bar">${back ? `<button class="back" onclick="history.back()">${icon('back')}</button>` : ''}<h2>${esc(title)}</h2></div>`;
 
-// ------------------------------------------------------------------ theme
 function theme() {
   const r = document.documentElement.style;
   if (S.cfg.primary_color) r.setProperty('--brand', S.cfg.primary_color);
@@ -142,14 +140,43 @@ function loginView() {
     <div class="top"><div class="logo">${logo()}</div><h1>${esc(S.cfg.brand_name)}</h1><p>${esc(S.cfg.tagline || '')}</p></div>
     <div class="box" id="lbox"></div>
     <div class="foot">Not a member yet?<br><a href="/join"><b>Apply to join</b></a> &nbsp;·&nbsp; <a href="/visit"><b>Visit a meeting</b></a></div></div>`;
-  phoneStep();
+  if (S.cfg.otp_login && localStorage.getItem('m_login') === 'otp') phoneStep(); else passwordStep();
+}
+
+async function finishLogin(token) {
+  S.token = token; localStorage.setItem('m_token', token);
+  S.user = await api('/api/me');
+  location.hash = '#home'; render();
+}
+
+function passwordStep(prefill = '') {
+  $('#lbox').innerHTML = `<h2>Member login</h2><p>Use the mobile number registered with your chapter and the password your chapter admin gave you.</p>
+    <form id="pf"><div class="phone"><span>+91</span><input id="ph" inputmode="numeric" autocomplete="username" maxlength="10" placeholder="98765 43210" value="${esc(prefill)}"></div>
+    <div class="phone pw"><input id="pw" type="password" autocomplete="current-password" placeholder="Password"><button type="button" class="show" id="sh" aria-label="Show password">Show</button></div>
+    <button class="btn" id="go">Log in</button></form>
+    ${S.cfg.otp_login ? '<button class="link-btn" id="otp">Get a login code by SMS instead</button>' : ''}
+    <p class="hint">No password yet? Ask your chapter admin or president to give you an app login.</p>`;
+  $('#ph').focus();
+  $('#sh').onclick = () => { const p = $('#pw'); p.type = p.type === 'password' ? 'text' : 'password'; $('#sh').textContent = p.type === 'password' ? 'Show' : 'Hide'; };
+  if ($('#otp')) $('#otp').onclick = () => { localStorage.setItem('m_login', 'otp'); phoneStep($('#ph').value.replace(/\D/g, '')); };
+  $('#pf').onsubmit = async e => {
+    e.preventDefault();
+    const phone = $('#ph').value.replace(/\D/g, '').slice(-10), password = $('#pw').value;
+    if (phone.length !== 10) return toast('Enter your 10-digit mobile number', true);
+    if (!password) return toast('Enter your password', true);
+    $('#go').disabled = true;
+    try { const r = await run(() => api('/api/auth/password-login', { method: 'POST', body: { phone, password } })); await finishLogin(r.token); }
+    catch (err) { $('#go').disabled = false; }
+  };
 }
 
 function phoneStep(prefill = '') {
   $('#lbox').innerHTML = `<h2>Member login</h2><p>Enter the mobile number registered with your chapter.</p>
     <form id="pf"><div class="phone"><span>+91</span><input id="ph" inputmode="numeric" autocomplete="tel" maxlength="10" placeholder="98765 43210" value="${esc(prefill)}"></div>
-    <button class="btn" id="go">Send login code</button></form>`;
+    <button class="btn" id="go">Send login code</button></form>
+    <button class="link-btn" id="usepw">Log in with a password instead</button>`;
   $('#ph').focus();
+  $('#usepw').onclick = () => { localStorage.setItem('m_login', 'password'); passwordStep($('#ph').value.replace(/\D/g, '')); };
   $('#pf').onsubmit = async e => {
     e.preventDefault();
     const phone = $('#ph').value.replace(/\D/g, '');
@@ -185,16 +212,14 @@ function codeStep(phone, devCode) {
     $('#go').disabled = true;
     try {
       const r = await run(() => api('/api/auth/otp/verify', { method: 'POST', body: { phone, code } }));
-      S.token = r.token; localStorage.setItem('m_token', r.token);
-      S.user = await api('/api/me');
-      location.hash = '#home'; render();
+      await finishLogin(r.token);
     } catch (e) { $('#go').disabled = false; }
   };
 }
 
 // ------------------------------------------------------------------ shell & router
 const TABS = [['home', 'Home', 'home'], ['members', 'Members', 'users'], ['referrals', 'Referrals', 'hand'], ['meetings', 'Meetings', 'cal'], ['profile', 'Profile', 'user']];
-const TAB_OF = { member: 'members', payments: 'profile', notifications: 'home', edit: 'profile', roi: 'home', leads: 'profile', programme: 'home' };
+const TAB_OF = { member: 'members', chapter: 'members', payments: 'profile', notifications: 'home', edit: 'profile', password: 'profile', roi: 'home', leads: 'profile', programme: 'home' };
 
 function render() {
   theme();
@@ -254,6 +279,7 @@ PAGES.home = async view => {
         <button class="action" data-a="tyfcb"><span class="ic">${icon('rupee')}</span>Business closed</button>
         <button class="action" data-a="o2o"><span class="ic">${icon('coffee')}</span>One-to-one</button>
         <button class="action" data-a="ci"><span class="ic">${icon('qr')}</span>Check in</button></div>
+      ${me.chapter ? `<a class="card banner chapter-card" href="#chapter"><div class="ic">${icon('users')}</div><div class="txt"><b>${esc(me.chapter)} chapter</b><span>About the chapter, leaders, members and meetings</span></div>${icon('chev', 'i chev')}</a>` : ''}
       <div class="section-t"><h3>Your last 90 days</h3></div>
       <div class="tiles">
         <div class="tile"><b>${s.referrals_given}</b><span>Referrals given</span></div>
@@ -391,6 +417,7 @@ PAGES.members = async view => {
   const scope = sessionStorage.getItem('scope') || 'chapter';
   const q = sessionStorage.getItem('mq') || '';
   view.innerHTML = bar('Members') + `<div class="pad">
+    ${S.user?.chapter ? `<a class="item card-link" href="#chapter"><span class="ic">${icon('users')}</span><div class="main"><b>About ${esc(S.user.chapter)} chapter</b><span>Leaders, meetings and members by category</span></div>${icon('chev', 'i chev')}</a>` : ''}
     <div class="search">${icon('search')}<input id="q" placeholder="Name, business, category or city" value="${esc(q)}"></div>
     <div class="seg"><button data-s="chapter" class="${scope === 'chapter' ? 'on' : ''}">My chapter</button><button data-s="all" class="${scope === 'all' ? 'on' : ''}">Whole network</button></div>
     <div id="ml">${loading()}</div></div>`;
@@ -596,6 +623,7 @@ PAGES.meetings = async view => {
 };
 
 // ------------------------------------------------------------------ profile, edit, payments, notifications
+
 PAGES.profile = async view => {
   const u = S.user = await api('/api/me');
   const support = S.cfg.whatsapp_number || S.cfg.support_phone;
@@ -604,6 +632,8 @@ PAGES.profile = async view => {
       ${u.leader_title ? `<span class="pill brand">${esc(u.leader_title)}</span>` : ''}<p><b>${esc(u.business_name || '')}</b></p><p>${esc(u.category || '')} · ${esc(u.chapter || '')}</p></div>
     <div class="list">
       ${item('#edit', 'edit', 'Edit my profile', 'What members see about you')}
+      ${u.chapter ? item('#chapter', 'users', 'My chapter', esc(u.chapter) + (u.city ? ' · ' + esc(u.city) : '')) : ''}
+      ${item('#password', 'shield', 'Change password', 'For logging in with your mobile number')}
       ${item('#payments', 'card', 'Membership & payments', u.membership_expires ? 'Valid until ' + esc(niceDate(u.membership_expires)) : 'Fee not received yet')}
       ${u.programme && u.programme !== 'business' ? item('#programme', 'star', u.programme === 'udyamini' ? 'Udyamini programme' : 'Yuva programme', 'Mentor, progress and results') : ''}
       ${item('#roi', 'trend', 'My return on membership', 'Business received against fees paid')}
@@ -674,6 +704,63 @@ async function payOnline() {
   const s = document.createElement('script'); s.src = 'https://checkout.razorpay.com/v1/checkout.js'; s.onload = go;
   s.onerror = () => toast('Could not load the payment page', true); document.head.appendChild(s);
 }
+
+// ------------------------------------------------------------------ my chapter
+PAGES.chapter = async view => {
+  const c = await api('/api/chapter'), t = todayISO();
+  const pct = v => v == null ? '–' : Math.round(v) + '%';
+  const byCat = {};
+  c.members.forEach(m => (byCat[m.category || 'Other'] = byCat[m.category || 'Other'] || []).push(m));
+  const mine = c.my_attendance_pct == null ? null : c.my_attendance_pct * 100;
+  view.innerHTML = bar(c.name + ' chapter', true) + `<div class="pad">
+    <div class="card chapter-head"><h2>${esc(c.name)}</h2><p>${esc(c.city)}${c.state ? ', ' + esc(c.state) : ''}</p>
+      <div class="meta"><span>${icon('cal')} ${esc(c.meeting_day)}s · ${esc(c.meeting_time)}</span>${c.venue ? `<span>${icon('home')} ${esc(c.venue)}</span>` : ''}</div>
+      ${c.about ? `<p class="about-txt">${esc(c.about)}</p>` : ''}</div>
+    <div class="tiles four">
+      <div class="tile"><b>${c.member_count}</b><span>Members</span></div>
+      <div class="tile"><b>${c.category_count}</b><span>Business categories</span></div>
+      <div class="tile"><b>${pct(c.attendance_pct_90d)}</b><span>Chapter attendance (90 days)</span></div>
+      <div class="tile"><b>${pct(mine)}</b><span>Your attendance (90 days)</span></div></div>
+    ${c.leaders.length ? `<div class="section-t"><h3>Leadership team</h3></div><div class="list">${c.leaders.map(m => `<a class="item" href="#member/${m.id}">${avatar(m.name)}
+      <div class="main"><b>${esc(m.name)}</b><span>${esc(m.leader_title || 'Leader')} · ${esc(m.business_name || '')}</span></div>${icon('chev', 'i chev')}</a>`).join('')}</div>` : ''}
+    ${c.upcoming_meetings.length ? `<div class="section-t"><h3>Coming up</h3></div><div class="list">${c.upcoming_meetings.map(m => { const d = parseDay(m.meeting_date);
+      return `<a class="item ${m.meeting_date === t ? 'today' : ''}" href="#meetings"><div class="meet-day"><b>${d.getDate()}</b><span>${MONTHS[d.getMonth()]}</span></div>
+      <div class="main"><b>${m.meeting_date === t ? 'Today' : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()]}</b><span>Starts ${esc(m.start_time)}</span></div></a>`; }).join('')}</div>` : ''}
+    <div class="section-t"><h3>Members by category</h3><span>${c.member_count}</span></div>
+    <div class="search">${icon('search')}<input id="cq" placeholder="Find a member or category"></div>
+    <div id="cats"></div></div>`;
+  const draw = q => {
+    const cats = Object.keys(byCat).sort((a, b) => a.localeCompare(b))
+      .map(k => [k, byCat[k].filter(m => !q || [k, m.name, m.business_name].join(' ').toLowerCase().includes(q))]).filter(([, l]) => l.length);
+    $('#cats', view).innerHTML = cats.length ? cats.map(([k, list]) => `<div class="cat-h">${esc(k)}</div><div class="list">${list.map(m => `<a class="item" href="#member/${m.id}">${avatar(m.name)}
+      <div class="main"><b>${esc(m.name)}${m.id === S.user?.id ? ' (you)' : ''}</b><span>${esc(m.business_name || '')}</span></div>${icon('chev', 'i chev')}</a>`).join('')}</div>`).join('') : empty('No one matches', 'search');
+  };
+  draw('');
+  let tm;
+  $('#cq', view).oninput = e => { clearTimeout(tm); tm = setTimeout(() => draw(e.target.value.trim().toLowerCase()), 150); };
+};
+
+// ------------------------------------------------------------------ change password
+PAGES.password = async view => {
+  view.innerHTML = bar('Change password', true) + `<div class="pad"><form id="cpf" class="card">
+    <p style="margin-top:0;color:var(--muted)">You log in with your mobile number ${esc(S.user?.phone || '')} and this password. Use at least 8 characters.</p>
+    ${field('Current password', '<input name="current_password" type="password" autocomplete="current-password" placeholder="Leave blank if you never had one">')}
+    ${field('New password', '<input name="new_password" type="password" autocomplete="new-password" minlength="8">')}
+    ${field('New password again', '<input name="again" type="password" autocomplete="new-password">')}
+    <button class="btn" id="sv">Save new password</button></form></div>`;
+  $('#cpf').onsubmit = async e => {
+    e.preventDefault();
+    const v = Object.fromEntries(new FormData(e.target).entries());
+    if (v.new_password.length < 8) return toast('Use at least 8 characters', true);
+    if (v.new_password !== v.again) return toast('The two new passwords are different', true);
+    $('#sv').disabled = true;
+    try {
+      const r = await run(() => api('/api/auth/change-password', { method: 'POST', body: { current_password: v.current_password, new_password: v.new_password } }), 'Password changed');
+      S.token = r.token; localStorage.setItem('m_token', r.token);
+      history.back();
+    } catch (err) { $('#sv').disabled = false; }
+  };
+};
 
 PAGES.notifications = async view => {
   const list = await api('/api/notifications');

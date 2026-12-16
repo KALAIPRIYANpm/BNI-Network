@@ -9,11 +9,12 @@ from flask import Flask, jsonify, send_from_directory
 from markupsafe import escape
 from werkzeug.security import generate_password_hash
 
-from . import api_admin, api_member, api_public, auth, reports, site, programmes
+from . import api_admin, api_chapters, api_member, api_public, auth, reports, site, programmes
 from .db import BACKEND_DIR, close_db, execute, get_db, get_settings, init_db, one
 from .errors import register_error_handlers
 from . import validation
 
+#defining the adaptation 
 
 def create_app(test_config=None):
     app = Flask(__name__, static_folder=None,
@@ -43,7 +44,7 @@ def create_app(test_config=None):
     app.teardown_appcontext(close_db)
     register_error_handlers(app)
     validation.register(app)
-    for bp in (auth.bp, api_public.bp, api_member.bp, api_admin.bp, reports.bp, programmes.bp,
+    for bp in (auth.bp, api_public.bp, api_member.bp, api_admin.bp, api_chapters.bp, reports.bp, programmes.bp,
                programmes.member_bp, site.bp):
         app.register_blueprint(bp)
 
@@ -126,6 +127,53 @@ def _register_cli(app):
         execute("INSERT INTO users(name, email, phone, password_hash, role) VALUES(?,?,?,?, 'super_admin')",
                 (name, email.lower(), phone, generate_password_hash(password)))
         click.echo(f"Super admin {email} created.")
+
+    @app.cli.command("import-roster")
+    @click.argument("csv_path", type=click.Path(exists=True, dir_okay=False))
+    @click.option("--city", required=True, help="City name, created if it does not exist")
+    @click.option("--state", default=None, help="State, used when the city is created")
+    @click.option("--chapter", required=True, help="Chapter name, created (active) if it does not exist")
+    @click.option("--shared-categories/--one-per-category", default=True,
+                  help="Whether several members of a new chapter may share a category (default: shared)")
+    @click.option("--dry-run", is_flag=True, help="Show what would change without saving anything")
+    def import_roster(csv_path, city, state, chapter, shared_categories, dry_run):
+        """Import a chapter's members from a CSV file (Name, Business, Phone, Category columns)."""
+        from .roster import import_members, parse
+        from .errors import ApiError
+        with open(csv_path, encoding="utf-8-sig") as fh:
+            text = fh.read()
+        try:
+            records = parse(text)
+        except ApiError as e:
+            raise click.ClickException(e.message)
+        c = one("SELECT id FROM cities WHERE lower(name) = ?", (city.strip().lower(),))
+        city_id = c["id"] if c else None
+        if not city_id and not dry_run:
+            city_id = execute("INSERT INTO cities(name, state, tier) VALUES(?,?, 'Metro')", (city.strip(), state))
+            click.echo(f"Created city {city}")
+        ch = one("SELECT id FROM chapters WHERE lower(name) = ? AND city_id = ?",
+                 (chapter.strip().lower(), city_id)) if city_id else None
+        if not ch:
+            if dry_run:
+                click.echo(f"Would create chapter {chapter} in {city} and add {len(records)} members.")
+                return
+            cid = execute("INSERT INTO chapters(name, city_id, status, category_exclusive) VALUES(?,?, 'active', ?)",
+                          (chapter.strip(), city_id, 0 if shared_categories else 1))
+            click.echo(f"Created chapter {chapter} (members {'may share' if shared_categories else 'may not share'} "
+                       "a category)")
+        else:
+            cid = ch["id"]
+        try:
+            report = import_members(cid, records, dry_run=dry_run)
+        except ApiError as e:
+            raise click.ClickException(e.message)
+        for r in report["rows"]:
+            if r["notes"] or r["action"] == "skipped":
+                click.echo(f"  line {r['row']}: {r['name']} - {r['action']}: {'; '.join(r['notes'])}")
+        if report["categories_created"]:
+            click.echo(f"New categories: {', '.join(report['categories_created'])}")
+        click.echo(f"{'Dry run: ' if dry_run else ''}{report['created']} added, {report['updated']} updated, "
+                   f"{report['skipped']} skipped in chapter {report['chapter']}.")
 
     @app.cli.command("seed-demo")
     def seed_demo():

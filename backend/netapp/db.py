@@ -166,6 +166,28 @@ def init_db(app):
         db.commit()
 
 
+def _migrate_mysql(db):
+    """Bring a MySQL database created by an older schema_mysql.sql up to date."""
+    def has_column(table, column):
+        return db.execute("SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() "
+                          "AND table_name = ? AND column_name = ?", (table, column)).fetchone() is not None
+
+    def has_index(table, index):
+        return db.execute("SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE() "
+                          "AND table_name = ? AND index_name = ? LIMIT 1", (table, index)).fetchone() is not None
+
+    if not has_column("chapters", "about"):
+        db.execute("ALTER TABLE chapters ADD COLUMN about TEXT")
+    if not has_column("chapters", "category_exclusive"):
+        db.execute("ALTER TABLE chapters ADD COLUMN category_exclusive TINYINT NOT NULL DEFAULT 1")
+    if has_index("users", "ux_chapter_category"):
+        db.execute("ALTER TABLE users DROP INDEX ux_chapter_category")
+    if has_column("users", "chapter_category_seat"):
+        db.execute("ALTER TABLE users DROP COLUMN chapter_category_seat")
+    if not has_index("users", "ix_users_chapter_category"):
+        db.execute("CREATE INDEX ix_users_chapter_category ON users(chapter_id, category_id)")
+
+
 def _migrate(db):
     """Add columns introduced after a database was first created (safe to run every start)."""
     def cols(table):
@@ -178,14 +200,20 @@ def _migrate(db):
                   ("mentor_id", "INTEGER REFERENCES users(id)"),
                   ("sponsor_id", "INTEGER REFERENCES sponsors(id)")],
         "applications": [("programme", "TEXT NOT NULL DEFAULT 'business'")],
-        "chapters": [("chapter_type", "TEXT NOT NULL DEFAULT 'mixed'")],
+        "chapters": [("chapter_type", "TEXT NOT NULL DEFAULT 'mixed'"),
+                     ("about", "TEXT"),
+                     ("category_exclusive", "INTEGER NOT NULL DEFAULT 1")],
     }
-    # MySQL databases are created from schema_mysql.sql, which already has every column.
-    for table, columns in ({} if is_mysql() else adds).items():
-        have = cols(table)
-        for name, ddl in columns:
-            if name not in have:
-                db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
+    if is_mysql():
+        _migrate_mysql(db)
+    else:
+        for table, columns in adds.items():
+            have = cols(table)
+            for name, ddl in columns:
+                if name not in have:
+                    db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
+        # Category exclusivity moved from a unique index to a per-chapter setting checked by the app.
+        db.execute("DROP INDEX IF EXISTS ux_chapter_category")
     # Starter categories for Udyamini / Yuva, added to databases created before they existed
     if db.execute("SELECT COUNT(*) FROM categories").fetchone()[0]:
         with open(os.path.join(BACKEND_DIR, "seed_categories.json"), encoding="utf-8") as fh:

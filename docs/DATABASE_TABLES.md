@@ -44,11 +44,13 @@ A weekly meeting group in a city: mixed, women-only or campus.
 | venue | TEXT | yes |  |  |  |
 | status | TEXT | no | 'forming' |  | status IN ('forming','active','closed') |
 | chapter_type | TEXT | no | 'mixed' |  | chapter_type IN ('mixed','women','campus') |
+| about | TEXT | yes |  |  |  |
+| category_exclusive | INTEGER | no | 1 |  | category_exclusive IN (0,1) |
 | created_at | TEXT | no | datetime('now') |  |  |
 
 ### `categories`
 
-Business categories; one active member per category per chapter.
+Business categories; a chapter may allow one active member per category (chapters.category_exclusive).
 
 | Column | Type | Null | Default | Key | Rule |
 | --- | --- | --- | --- | --- | --- |
@@ -91,7 +93,7 @@ Everyone who logs in: HQ admins, city partners, chapter leaders and members (bus
 | created_at | TEXT | no | datetime('now') |  |  |
 
 - Index `ix_users_chapter` on (chapter_id)
-- Index `ux_chapter_category` (unique) on (chapter_id, category_id) where status = 'active' AND chapter_id IS NOT NULL AND category_id IS NOT NULL
+- Index `ix_users_chapter_category` on (chapter_id, category_id)
 
 ## Joining
 

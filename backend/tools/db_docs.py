@@ -29,7 +29,7 @@ PURPOSE = {
     "settings": "White-label settings (brand, fees, splits, payment keys) as key/value pairs with JSON values.",
     "cities": "A city run by one city partner; owns chapters and receives the partner share of payments.",
     "chapters": "A weekly meeting group in a city: mixed, women-only or campus.",
-    "categories": "Business categories; one active member per category per chapter.",
+    "categories": "Business categories; a chapter may allow one active member per category (chapters.category_exclusive).",
     "users": "Everyone who logs in: HQ admins, city partners, chapter leaders and members (business, Udyamini, Yuva).",
     "otp_codes": "Hashed one-time login codes sent by SMS, with expiry and attempt count.",
     "visitors": "Guests booked to visit a chapter meeting.",

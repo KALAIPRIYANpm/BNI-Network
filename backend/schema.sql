@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS chapters (
     venue         TEXT,
     status        TEXT NOT NULL DEFAULT 'forming' CHECK (status IN ('forming','active','closed')),
     chapter_type  TEXT NOT NULL DEFAULT 'mixed' CHECK (chapter_type IN ('mixed','women','campus')),
+    about         TEXT,                                 -- shown on the chapter page
+    category_exclusive INTEGER NOT NULL DEFAULT 1 CHECK (category_exclusive IN (0,1)),  -- 1 = one member per category
     created_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -68,10 +70,9 @@ CREATE TABLE IF NOT EXISTS users (
     created_at         TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- Category exclusivity: one active member per category in each chapter.
-CREATE UNIQUE INDEX IF NOT EXISTS ux_chapter_category
-    ON users(chapter_id, category_id)
-    WHERE status = 'active' AND chapter_id IS NOT NULL AND category_id IS NOT NULL;
+-- Category exclusivity (one active member per category) is a per-chapter choice (chapters.category_exclusive),
+-- so it is checked by the application (netapp/seats.py), not by a unique index.
+CREATE INDEX IF NOT EXISTS ix_users_chapter_category ON users(chapter_id, category_id);
 
 CREATE TABLE IF NOT EXISTS otp_codes (
     phone       TEXT PRIMARY KEY,

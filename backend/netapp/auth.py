@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, current_app, g, jsonify, request
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
-from werkzeug.security import check_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from .db import audit, execute, get_db, one
 from .errors import ApiError
@@ -24,6 +24,7 @@ TOKEN_MAX_AGE = 60 * 60 * 24 * 30      # 30 days
 OTP_TTL_MINUTES = 10
 OTP_MAX_ATTEMPTS = 5
 ADMIN_ROLES = ("super_admin", "partner", "chapter_leader")
+LOGIN_MAX_FAILS = 10                   # wrong passwords allowed per account in 15 minutes
 
 
 def normalize_phone(raw):
@@ -162,18 +163,80 @@ def otp_verify():
     return jsonify({"token": issue_token(user), "user": public_user(user)})
 
 
+def sms_configured():
+    return bool(os.environ.get("MSG91_AUTH_KEY") and os.environ.get("MSG91_OTP_TEMPLATE_ID"))
+
+
+def _find_by_login(login):
+    """A user by email address or by mobile number (whichever was typed)."""
+    login = (login or "").strip()
+    if not login:
+        return None
+    if "@" in login:
+        return one("SELECT * FROM users WHERE lower(email) = ?", (login.lower(),))
+    try:
+        return one("SELECT * FROM users WHERE phone = ?", (normalize_phone(login),))
+    except ApiError:
+        return None
+
+
+def _check_password(user, password, wrong_message):
+    """Verify a password, refusing after too many recent failures (guards against guessing)."""
+    if user:
+        fails = one("SELECT COUNT(*) n FROM audit_log WHERE user_id = ? AND action = 'login_failed' "
+                    "AND created_at >= datetime('now', '-15 minutes')", (user["id"],))["n"]
+        if fails >= LOGIN_MAX_FAILS:
+            raise ApiError("Too many wrong passwords. Try again in 15 minutes.", 429)
+    if (not user or not user["password_hash"] or user["status"] != "active"
+            or not check_password_hash(user["password_hash"], password or "")):
+        if user:
+            audit(user["id"], "login_failed", "users", user["id"])
+        raise ApiError(wrong_message, 401)
+
+
 @bp.post("/login")
 def admin_login():
+    """Admin panel: email (or mobile number) + password."""
     data = request.get_json(silent=True) or {}
-    email = (data.get("email") or "").strip().lower()
-    user = one("SELECT * FROM users WHERE lower(email) = ?", (email,))
-    if (not user or not user["password_hash"] or user["status"] != "active"
-            or not check_password_hash(user["password_hash"], data.get("password") or "")):
-        raise ApiError("Wrong email or password", 401)
+    user = _find_by_login(data.get("login") or data.get("email"))
+    _check_password(user, data.get("password"), "Wrong email / mobile number or password")
     if user["role"] not in ADMIN_ROLES:
         raise ApiError("Admin panel access is for leaders, partners and HQ", 403)
     audit(user["id"], "login_password", "users", user["id"])
     return jsonify({"token": issue_token(user), "user": public_user(user)})
+
+
+@bp.post("/password-login")
+def password_login():
+    """Member app: mobile number + the password given by the chapter admin."""
+    data = request.get_json(silent=True) or {}
+    phone = normalize_phone(data.get("phone"))
+    user = one("SELECT * FROM users WHERE phone = ?", (phone,))
+    if user and user["status"] == "active" and not user["password_hash"]:
+        raise ApiError("No password has been set for this number yet. Ask your chapter admin for your login"
+                       + (", or log in with an SMS code." if sms_configured() or current_app.config.get("OTP_DEV_MODE")
+                          else "."), 400)
+    _check_password(user, data.get("password"), "Wrong mobile number or password")
+    audit(user["id"], "login_member_password", "users", user["id"])
+    return jsonify({"token": issue_token(user), "user": public_user(user)})
+
+
+@bp.post("/change-password")
+@login_required
+def change_password():
+    """Any logged-in user. The current password is required when one is set."""
+    data = request.get_json(silent=True) or {}
+    new = data.get("new_password") or ""
+    if len(new) < 8:
+        raise ApiError("The new password must be at least 8 characters")
+    if g.user["password_hash"] and not check_password_hash(g.user["password_hash"], data.get("current_password") or ""):
+        raise ApiError("Your current password is wrong", 400)
+    execute("UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?",
+            (generate_password_hash(new), g.user["id"]))
+    user = one("SELECT * FROM users WHERE id = ?", (g.user["id"],))
+    audit(user["id"], "change_password", "users", user["id"])
+    # Other devices are logged out; this one gets a fresh token.
+    return jsonify({"ok": True, "token": issue_token(user)})
 
 
 @bp.post("/logout-all")

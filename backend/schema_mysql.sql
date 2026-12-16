@@ -5,8 +5,6 @@
 --   * money is stored in whole rupees (INT).
 -- Tables are created with FOREIGN_KEY_CHECKS = 0 (some tables reference each other), see netapp/db.py.
 -- Differences from SQLite, because MySQL cannot express them:
---   * "one active member per category in each chapter" uses an invisible generated column + unique index
---     instead of a partial index;
 --   * the rule "a member cannot be their own mentor" is checked by the application (MySQL CHECK constraints
 --     cannot refer to an AUTO_INCREMENT column).
 
@@ -37,6 +35,8 @@ CREATE TABLE IF NOT EXISTS chapters (
     venue         TEXT,
     status        VARCHAR(10) NOT NULL DEFAULT 'forming' CHECK (status IN ('forming','active','closed')),
     chapter_type  VARCHAR(10) NOT NULL DEFAULT 'mixed' CHECK (chapter_type IN ('mixed','women','campus')),
+    about         TEXT,
+    category_exclusive TINYINT NOT NULL DEFAULT 1 CHECK (category_exclusive IN (0,1)),
     created_at    VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),
     FOREIGN KEY (city_id) REFERENCES cities(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -76,11 +76,8 @@ CREATE TABLE IF NOT EXISTS users (
     membership_expires VARCHAR(19) CHECK (membership_expires IS NULL OR STR_TO_DATE(LEFT(membership_expires, 10), '%Y-%m-%d') IS NOT NULL),
     token_version      INT NOT NULL DEFAULT 1,
     created_at         VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),
-    -- Category exclusivity: one active member per category in each chapter (NULL = not counted).
-    chapter_category_seat VARCHAR(40) GENERATED ALWAYS AS (
-        IF(status = 'active' AND chapter_id IS NOT NULL AND category_id IS NOT NULL,
-           CONCAT(chapter_id, '-', category_id), NULL)) STORED INVISIBLE,
-    UNIQUE KEY ux_chapter_category (chapter_category_seat),
+    -- Category exclusivity is a per-chapter choice (chapters.category_exclusive), checked by the application.
+    KEY ix_users_chapter_category (chapter_id, category_id),
     KEY ix_users_chapter (chapter_id),
     FOREIGN KEY (category_id) REFERENCES categories(id),
     FOREIGN KEY (chapter_id) REFERENCES chapters(id),

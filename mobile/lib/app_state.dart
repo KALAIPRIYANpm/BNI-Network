@@ -62,9 +62,22 @@ class AppState extends ChangeNotifier {
 
   Future<void> verifyOtp(String phone, String code) async {
     final r = await api.post('/api/auth/otp/verify', {'phone': phone, 'code': code}) as Map;
-    _token = r['token'] as String;
+    await _saveToken(r['token'] as String);
+  }
+
+  /// Log in with the mobile number and the password given by the chapter admin.
+  Future<void> passwordLogin(String phone, String password) async {
+    final r = await api.post('/api/auth/password-login', {'phone': phone, 'password': password}) as Map;
+    await _saveToken(r['token'] as String);
+  }
+
+  /// Whether the server can send SMS login codes (otherwise members log in with a password).
+  bool get otpLogin => config['otp_login'] == true;
+
+  Future<void> _saveToken(String token) async {
+    _token = token;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('token', _token!);
+    await prefs.setString('token', token);
     await refreshUser();
   }
 

@@ -1,7 +1,7 @@
 // Service worker: makes the app installable and opens it instantly.
 // The app shell is served from the cache straight away and refreshed in the background, so the next open has the
 // latest version. Change SHELL whenever app.css / app.js change so old copies are dropped. API data is always live.
-const SHELL = 'shell-v2';
+const SHELL = 'shell-v3';
 const FILES = ['/app/', '/app/app.css', '/app/app.js', '/app/icon.svg', '/app/manifest.webmanifest'];
 
 self.addEventListener('install', e => {
