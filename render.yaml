@@ -15,6 +15,12 @@ services:
         sync: false            # Render asks for it when the blueprint is created
       - key: SECRET_KEY
         generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false            # your HQ admin login, created on start-up if it doesn't exist yet
+      - key: ADMIN_PASSWORD
+        sync: false            # at least 8 characters; never changed once the admin exists
+      - key: SEED_CHAPTERS
+        value: "1"             # create the chapters in backend/data/chapters.json (Jayanagar) when missing
       - key: APP_ENV
         value: production
       - key: APP_TIMEZONE

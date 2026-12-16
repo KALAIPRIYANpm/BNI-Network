@@ -9,7 +9,7 @@ from flask import Flask, jsonify, send_from_directory
 from markupsafe import escape
 from werkzeug.security import generate_password_hash
 
-from . import api_admin, api_chapters, api_member, api_public, auth, reports, site, programmes
+from . import api_admin, api_chapters, bootstrap, api_member, api_public, auth, reports, site, programmes
 from .db import BACKEND_DIR, close_db, execute, get_db, get_settings, init_db, one
 from .errors import register_error_handlers
 from . import validation
@@ -29,6 +29,8 @@ def create_app(test_config=None):
         OTP_DEV_MODE=os.environ.get("OTP_DEV_MODE", "0") == "1",
         MAX_CONTENT_LENGTH=2 * 1024 * 1024,
         CORS_ORIGINS=os.environ.get("CORS_ORIGINS", ""),
+        # Create the chapters in data/chapters.json (with their rosters) when they are missing.
+        SEED_CHAPTERS=os.environ.get("SEED_CHAPTERS", "1") == "1",
     )
     if test_config:
         app.config.update(test_config)
@@ -110,6 +112,7 @@ def create_app(test_config=None):
         return resp
 
     init_db(app)
+    bootstrap.run(app)
     _register_cli(app)
     return app
 

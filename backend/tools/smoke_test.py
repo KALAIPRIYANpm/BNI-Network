@@ -72,7 +72,7 @@ def start_local_server():
     from netapp import create_app
     from netapp.demo import seed
 
-    app = create_app({"SECRET_KEY": "smoke-test", "OTP_DEV_MODE": True})
+    app = create_app({"SECRET_KEY": "smoke-test", "OTP_DEV_MODE": True, "SEED_CHAPTERS": False})
     with app.app_context():
         seed()
     server = make_server("127.0.0.1", 0, app, threaded=True)

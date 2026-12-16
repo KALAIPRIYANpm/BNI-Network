@@ -251,3 +251,4 @@ th.sticky-col { z-index: 3; background: color-mix(in srgb, var(--soft) 70%, var(
   tr { break-inside: avoid; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.warn-box { background: var(--bad-bg); color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, var(--line)); margin-bottom: 18px; }

@@ -243,3 +243,39 @@ def test_partner_cannot_reject_payments_outside_their_city(client, app):
                                                  "mark_paid": False}, headers=ah).json
     ph = login_admin(client, "partner@example.com")
     assert client.post(f"/api/admin/payments/{p['id']}/reject", headers=ph).status_code == 403
+
+
+# ------------------------------------------------------------------ start-up set-up (fresh database)
+def _fresh_app(tmp_path, monkeypatch, **env):
+    from netapp import create_app
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "fresh"))
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    return create_app({"TESTING": True, "SECRET_KEY": "test", "SEED_CHAPTERS": True})
+
+
+def test_fresh_database_gets_jayanagar_and_admin_from_environment(tmp_path, monkeypatch):
+    if os.environ.get("TEST_DATABASE_URL"):
+        return                      # this test checks the SQLite start-up path
+    app = _fresh_app(tmp_path, monkeypatch, ADMIN_EMAIL="Owner@Gmail.com", ADMIN_PASSWORD="StrongPass1")
+    c = app.test_client()
+    r = c.post("/api/auth/login", json={"login": "owner@gmail.com", "password": "StrongPass1"})
+    assert r.status_code == 200
+    ah = {"Authorization": "Bearer " + r.json["token"]}
+    ch = next(x for x in c.get("/api/admin/chapters", headers=ah).json if x["name"] == "Jayanagar")
+    assert ch["members"] == 68 and ch["category_exclusive"] == 0 and ch["city"] == "Jayanagar"
+    # a restart keeps admin-panel edits and adds nobody twice
+    c.patch(f"/api/admin/chapters/{ch['id']}", json={"venue": "Jayanagar 4th Block"}, headers=ah)
+    app2 = _fresh_app(tmp_path, monkeypatch, ADMIN_EMAIL="owner@gmail.com", ADMIN_PASSWORD="Different99")
+    c2 = app2.test_client()
+    assert c2.post("/api/auth/login", json={"login": "owner@gmail.com", "password": "StrongPass1"}).status_code == 200
+    again = next(x for x in c2.get("/api/admin/chapters", headers=ah).json if x["name"] == "Jayanagar")
+    assert again["members"] == 68 and again["venue"] == "Jayanagar 4th Block"
+
+
+def test_dashboard_warns_when_storage_is_temporary(client, monkeypatch):
+    ah = login_admin(client)
+    assert client.get("/api/admin/dashboard", headers=ah).json["storage_temporary"] is False
+    monkeypatch.setenv("RENDER", "true")
+    expected = not bool(os.environ.get("TEST_DATABASE_URL"))     # MySQL is permanent storage
+    assert client.get("/api/admin/dashboard", headers=ah).json["storage_temporary"] is expected

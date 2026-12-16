@@ -16,7 +16,7 @@ from netapp.timeutil import local_now
 @pytest.fixture()
 def app(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
-    config = {"TESTING": True, "SECRET_KEY": "test", "OTP_DEV_MODE": True}
+    config = {"TESTING": True, "SECRET_KEY": "test", "OTP_DEV_MODE": True, "SEED_CHAPTERS": False}
     # Run the same tests on MySQL: TEST_DATABASE_URL=mysql://user:pass@localhost:3306/netplatform_test
     # (that database is dropped and re-created for every test, so never point it at real data).
     mysql_url = os.environ.get("TEST_DATABASE_URL")

@@ -262,6 +262,9 @@ PAGES.dashboard = async main => {
   const months = (d.revenue_by_month || []).slice().reverse();
   const max = Math.max(1, ...months.map(m => m.amount));
   main.innerHTML = `<div class="top"><h1>Dashboard</h1></div>
+    ${d.storage_temporary ? `<div class="card warn-box"><b>Data is not being saved permanently.</b> This site has no database connection
+      (DATABASE_URL), so it is using a temporary file that is wiped every time the server restarts or redeploys:
+      members, logins and attendance you add will be lost. In Render › Environment, set DATABASE_URL to your MySQL (Aiven) Service URI.</div>` : ''}
     <div class="cards">${kpis.map(k => `<div class="card kpi"><b>${esc(k[1])}</b><span>${esc(k[0])}</span></div>`).join('')}</div>
     ${months.length ? `<div class="card" style="margin-bottom:18px"><b>Revenue by month (${isHQ() ? 'HQ share' : 'your share'})</b>
       <div class="bars" style="margin-bottom:24px">${months.map(m => `<div style="height:${Math.round(m.amount / max * 100)}%"><em>${money(m.amount)}</em><span>${esc(m.period)}</span></div>`).join('')}</div></div>` : ''}

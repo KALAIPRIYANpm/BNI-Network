@@ -22,6 +22,7 @@ from .db import (DEFAULT_SETTINGS, audit, execute, get_db, get_settings, many, o
                  save_settings)
 from .errors import ApiError, body, pick, require, to_int
 from .payments import create_payment, mark_paid
+from .bootstrap import storage_is_temporary
 from .seats import check_seat
 from .stats import chapter_summary
 from .timeutil import local_now
@@ -148,6 +149,7 @@ def dashboard():
             "SELECT COUNT(*) n FROM users WHERE status='active' AND membership_expires IS NOT NULL "
             f"AND membership_expires <= ?{ch_sql}", [(date.today() + timedelta(days=30)).isoformat()] + ch_p)["n"],
     }
+    r["storage_temporary"] = storage_is_temporary()
     if g.user["role"] in ("super_admin", "partner"):
         party = "hq" if g.user["role"] == "super_admin" else "partner"
         c_sql, c_p = scope_sql("city_id", scope_city_ids())
