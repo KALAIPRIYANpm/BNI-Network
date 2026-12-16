@@ -262,15 +262,20 @@ def test_fresh_database_gets_jayanagar_and_admin_from_environment(tmp_path, monk
     r = c.post("/api/auth/login", json={"login": "owner@gmail.com", "password": "StrongPass1"})
     assert r.status_code == 200
     ah = {"Authorization": "Bearer " + r.json["token"]}
-    ch = next(x for x in c.get("/api/admin/chapters", headers=ah).json if x["name"] == "Jayanagar")
-    assert ch["members"] == 68 and ch["category_exclusive"] == 0 and ch["city"] == "Jayanagar"
+    ch = next(x for x in c.get("/api/admin/chapters", headers=ah).json if x["name"] == "Hindu Economic Forum - Jayanagar")
+    assert ch["members"] == 68 and ch["meeting_day"] == "Thursday" and ch["category_exclusive"] == 0 and ch["city"] == "Jayanagar"
     # a restart keeps admin-panel edits and adds nobody twice
     c.patch(f"/api/admin/chapters/{ch['id']}", json={"venue": "Jayanagar 4th Block"}, headers=ah)
     app2 = _fresh_app(tmp_path, monkeypatch, ADMIN_EMAIL="owner@gmail.com", ADMIN_PASSWORD="Different99")
     c2 = app2.test_client()
     assert c2.post("/api/auth/login", json={"login": "owner@gmail.com", "password": "StrongPass1"}).status_code == 200
-    again = next(x for x in c2.get("/api/admin/chapters", headers=ah).json if x["name"] == "Jayanagar")
+    again = next(x for x in c2.get("/api/admin/chapters", headers=ah).json if x["name"] == "Hindu Economic Forum - Jayanagar")
     assert again["members"] == 68 and again["venue"] == "Jayanagar 4th Block"
+    # a chapter still called by an older name (e.g. "Jayanagar") is recognised, not created a second time
+    c2.patch(f"/api/admin/chapters/{ch['id']}", json={"name": "Jayanagar"}, headers=ah)
+    app3 = _fresh_app(tmp_path, monkeypatch)
+    names = [x["name"] for x in app3.test_client().get("/api/admin/chapters", headers=ah).json]
+    assert names.count("Jayanagar") == 1 and "Hindu Economic Forum - Jayanagar" not in names
 
 
 def test_dashboard_warns_when_storage_is_temporary(client, monkeypatch):

@@ -2,9 +2,13 @@
   {
     "city": "Jayanagar",
     "state": "Karnataka",
-    "chapter": "Jayanagar",
+    "chapter": "Hindu Economic Forum - Jayanagar",
+    "also_known_as": [
+      "Jayanagar",
+      "Hindhu Economic Forum"
+    ],
     "about": "Hindu Economic Forum (HEF) - Jayanagar Chapter.",
-    "meeting_day": "Wednesday",
+    "meeting_day": "Thursday",
     "meeting_time": "07:30",
     "venue": "",
     "shared_categories": true,

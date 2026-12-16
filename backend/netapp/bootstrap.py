@@ -1,7 +1,8 @@
 """Start-up set-up that keeps a site usable even on a fresh (empty) database.
 
-1. Chapters listed in data/chapters.json are created with their roster if they don't exist yet.
-   A chapter that already exists is never touched, so edits made in the admin panel are kept.
+1. Chapters listed in data/chapters.json are created with their roster if they don't exist yet (looked up by
+   "chapter" or any of "also_known_as" in that city). A chapter that already exists is never touched, so edits
+   made in the admin panel are kept.
    Turn off with SEED_CHAPTERS=0.
 2. An HQ admin is created from ADMIN_EMAIL / ADMIN_PASSWORD (and optional ADMIN_NAME, ADMIN_PHONE)
    if no user has that email yet. An existing admin's password is never changed here.
@@ -29,8 +30,10 @@ def ensure_chapter(spec):
     Returns a short description of what was done, or None if nothing was needed."""
     city_name, chapter_name = spec["city"].strip(), spec["chapter"].strip()
     city = one("SELECT id FROM cities WHERE lower(name) = ?", (city_name.lower(),))
-    if city and one("SELECT id FROM chapters WHERE lower(name) = ? AND city_id = ?",
-                    (chapter_name.lower(), city["id"])):
+    # A chapter renamed in the admin panel is still found by the names listed in "also_known_as".
+    names = [chapter_name] + [n.strip() for n in spec.get("also_known_as", []) if n.strip()]
+    if city and one(f"SELECT id FROM chapters WHERE city_id = ? AND lower(name) IN ({','.join('?' * len(names))})",
+                    (city["id"], *[n.lower() for n in names])):
         return None
     city_id = city["id"] if city else execute(
         "INSERT INTO cities(name, state, tier) VALUES(?,?, 'Metro')", (city_name, spec.get("state")))
