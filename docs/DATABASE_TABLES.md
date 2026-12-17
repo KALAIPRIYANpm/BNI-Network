@@ -88,6 +88,8 @@ Everyone who logs in: HQ admins, city partners, chapter leaders and members (bus
 | programme_joined | TEXT | yes |  |  |  |
 | mentor_id | INTEGER | yes |  | FK → users.id | mentor_id IS NULL OR mentor_id <> id |
 | sponsor_id | INTEGER | yes |  | FK → sponsors.id |  |
+| inducted_by | INTEGER | yes |  | FK → users.id | inducted_by IS NULL OR inducted_by <> id |
+| inducted_on | TEXT | yes |  |  | inducted_on IS NULL OR date(inducted_on) IS NOT NULL |
 | membership_expires | TEXT | yes |  |  | membership_expires IS NULL OR date(membership_expires) IS NOT NULL |
 | token_version | INTEGER | no | 1 |  |  |
 | created_at | TEXT | no | datetime('now') |  |  |

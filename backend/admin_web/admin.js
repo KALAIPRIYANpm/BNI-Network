@@ -108,6 +108,22 @@ function categorySelect(cats, selected, name = 'category_id') {
   return `<select name="${name}"><option value="">— Category —</option>${Object.entries(groups).map(([g, list]) =>
     `<optgroup label="${esc(g)}">${list.map(c => `<option value="${c.id}" ${c.id == selected ? 'selected' : ''} ${c.taken && c.id != selected ? 'disabled' : ''}>${esc(c.name)}${c.taken && c.id != selected ? ' (taken)' : ''}</option>`).join('')}</optgroup>`).join('')}</select>`;
 }
+/** Active members of a chapter, for "inducted by" / "invited by" pickers. */
+const chapterMembers = chapterId => chapterId ? api(`/api/admin/members?chapter_id=${chapterId}&status=active`) : Promise.resolve([]);
+function memberSelect(list, selected, name = 'inducted_by', excludeId = null, selectedName = '') {
+  const opts = list.filter(m => m.id !== excludeId);
+  const extra = selected && !opts.some(m => String(m.id) === String(selected)) ? opt(selected, selectedName || 'Member #' + selected, selected) : '';
+  return `<select name="${name}"><option value="">— Not recorded —</option>${extra}${opts.map(m => opt(m.id, m.name + (m.business_name ? ' · ' + m.business_name : ''), selected)).join('')}</select>`;
+}
+/** Best guess at the member an applicant typed in "Who invited you?": one clear name match, else nothing. */
+function guessMember(text, list) {
+  const t = String(text || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (t.length < 3) return null;
+  const exact = list.filter(m => m.name.toLowerCase() === t);
+  if (exact.length === 1) return exact[0].id;
+  const near = list.filter(m => { const n = m.name.toLowerCase(); return n.includes(t) || t.includes(n) || n.split(' ')[0] === t.split(' ')[0]; });
+  return near.length === 1 ? near[0].id : null;
+}
 const waLink = (phone, text) => `https://wa.me/${String(phone || '').replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
 async function copyText(text, msg = 'Copied') {
   try { await navigator.clipboard.writeText(text); toast(msg); }
@@ -278,6 +294,7 @@ PAGES.dashboard = async main => {
 const REPORTS = {
   traffic: { title: 'Traffic signal report', note: 'Member scores over the last 90 days: attendance, referrals, one-to-ones and closed business.' },
   attendance: { title: 'Attendance report', note: 'Present, late, substitute, medical and absent counts for each member in the dates chosen.' },
+  inductions: { title: 'Inductions', note: 'New members each member brought in, counted by induction date for the dates chosen, plus the all-time total. Set "Inducted by" when approving an application or on Members → Edit.' },
   chapters: { title: 'Chapter comparison', note: 'Every chapter side by side for the dates chosen. Signal counts and attendance cover the last 90 days.' },
 };
 PAGES.reports = async (main, tab = 'traffic') => {
@@ -314,6 +331,15 @@ PAGES.reports = async (main, tab = 'traffic') => {
       { h: 'Medical', num: 1, f: r => r.medical }, { h: 'Absent', num: 1, f: r => r.absent ? `<span class="pill red">${r.absent}</span>` : 0 },
       { h: 'Attendance', num: 1, f: r => r.attendance_pct == null ? '–' : `<span class="pill ${r.attendance_pct >= 90 ? 'green' : r.attendance_pct >= 75 ? 'amber' : 'red'}">${r.attendance_pct}%</span>` }],
       rows, 'No meetings in these dates');
+  } else if (tab === 'inductions') {
+    cards = [['Inductions in these dates', sm.inductions], ['Members who inducted', sm.members_inducting], ['Inductions (all time)', sm.inductions_total]]
+      .map(([l, v]) => `<div class="card kpi"><b>${esc(v ?? '–')}</b><span>${l}</span></div>`).join('');
+    tbl = table([{ h: '#', num: 1, f: (r, i) => i + 1 },
+      { h: 'Member', f: r => `<b>${esc(r.member)}</b><br><span class="muted">${esc(r.business || '')}</span>` },
+      { h: 'Chapter', f: r => esc(r.chapter) },
+      { h: 'Inductions', num: 1, f: r => r.inductions ? `<b>${r.inductions}</b>` : '<span class="muted">0</span>' },
+      { h: 'New members', f: r => esc(r.inducted || '') },
+      { h: 'All time', num: 1, f: r => r.inductions_total }], rows, 'No members');
   } else {
     tbl = table([{ h: 'Chapter', f: r => `<b>${esc(r.chapter)}</b><br><span class="muted">${esc(r.city)}</span>` },
       { h: 'Members', num: 1, f: r => r.members },
@@ -355,16 +381,18 @@ PAGES.applications = async (main, tab = 'pending') => {
       { h: 'Applicant', f: r => `<b>${esc(r.name)}</b> ${progPill(r.programme)}<br><span class="muted">${esc(r.phone)}</span>` },
       { h: 'Business', f: r => `${esc(r.business_name)}<br><span class="muted">${esc(r.about || '')}</span>` },
       { h: 'Category', f: r => esc(r.category) + (r.category_taken_by && r.status === 'pending' ? `<br><span class="pill red">taken by ${esc(r.category_taken_by)}</span>` : '') },
-      { h: 'Chapter', f: r => esc(r.chapter) }, { h: 'Referred by', f: r => esc(r.reference_name || '') },
+      { h: 'Chapter', f: r => esc(r.chapter) }, { h: 'Invited by', f: r => r.inducted_by_name ? `<b>${esc(r.inducted_by_name)}</b>` : esc(r.reference_name || '') },
       { h: 'Applied', f: r => day(r.created_at) },
       { h: '', f: r => r.status === 'pending' ? `<div class="row"><button class="btn sm" data-ok="${r.id}">Approve</button><button class="btn sm ghost" data-no="${r.id}">Reject</button></div>` : pill(r.status) },
     ], list, 'No ' + tab + ' applications')}`;
   $$('.tabs button', main).forEach(b => (b.onclick = () => (location.hash = '#applications/' + b.dataset.t)));
   $$('[data-ok]', main).forEach(b => (b.onclick = async () => {
     const a = list.find(x => x.id == b.dataset.ok);
-    const cats = await categoriesFor(a.chapter_id);
+    const [cats, mates] = await Promise.all([categoriesFor(a.chapter_id), chapterMembers(a.chapter_id)]);
+    const guess = a.visitor_invited_by || guessMember(a.reference_name, mates);
     modal('Approve ' + a.name, `
       ${field('Category', categorySelect(cats, a.category_taken_by ? '' : a.category_id))}
+      ${field('Inducted by' + (a.reference_name ? ` (applicant wrote “${a.reference_name}”)` : ''), memberSelect(mates, guess))}
       ${field('Programme', `<select name="programme" id="ap-prog">${Object.entries(PROG).map(([k, v]) => opt(k, v, a.programme)).join('')}</select>`)}
       <label><input type="checkbox" name="paid" checked style="width:auto"> Fees received <span id="ap-fee"></span></label>
       <div class="grid2">${field('Payment mode', `<select name="mode">${opt('upi', 'UPI')}${opt('bank', 'Bank transfer')}${opt('cash', 'Cash')}</select>`)}
@@ -373,7 +401,7 @@ PAGES.applications = async (main, tab = 'pending') => {
         const v = formValues(f);
         if (!v.category_id) return toast('Pick a category', true);
         await run(() => api(`/api/admin/applications/${a.id}/approve`, { method: 'POST', body: {
-          category_id: v.category_id, programme: v.programme, payment: v.paid ? { mode: v.mode, reference: v.reference } : null } }), 'Member approved');
+          category_id: v.category_id, programme: v.programme, inducted_by: v.inducted_by || null, payment: v.paid ? { mode: v.mode, reference: v.reference } : null } }), 'Member approved');
         close(); render();
       } }]);
     const feeTxt = () => {
@@ -390,16 +418,18 @@ PAGES.applications = async (main, tab = 'pending') => {
 };
 
 PAGES.visitors = async main => {
-  const list = await api('/api/admin/visitors');
+  const [list, members] = await Promise.all([api('/api/admin/visitors'), api('/api/admin/members?status=active')]);
   const statuses = ['booked', 'attended', 'applied', 'no_show', 'not_interested'];
   main.innerHTML = `<div class="top"><h1>Visitors</h1><span class="muted">Booked through the website. Follow up within 48 hours.</span></div>
     ${table([
       { h: 'Visitor', f: r => `<b>${esc(r.name)}</b><br><a href="https://wa.me/${esc(r.phone.replace('+', ''))}" target="_blank">${esc(r.phone)}</a>` },
       { h: 'Business', f: r => `${esc(r.business_name || '')}<br><span class="muted">${esc(r.category_text || '')}</span>` },
       { h: 'Chapter', f: r => esc(r.chapter) }, { h: 'Visit date', f: r => esc(r.visit_date || '') },
+      { h: 'Invited by', f: r => memberSelect(members.filter(m => m.chapter_id === r.chapter_id), r.invited_by, 'invited_by', null, r.invited_by_name).replace('<select ', `<select data-i="${r.id}" `) },
       { h: 'Status', f: r => `<select data-v="${r.id}">${statuses.map(s => opt(s, s.replace('_', ' '), r.status)).join('')}</select>` },
     ], list, 'No visitors yet')}`;
   $$('[data-v]', main).forEach(s => (s.onchange = () => run(() => api('/api/admin/visitors/' + s.dataset.v, { method: 'PATCH', body: { status: s.value } }), 'Updated')));
+  $$('[data-i]', main).forEach(s => (s.onchange = () => run(() => api('/api/admin/visitors/' + s.dataset.i, { method: 'PATCH', body: { invited_by: s.value || null } }), 'Updated')));
 };
 
 PAGES.members = async (main, chapterId = '') => {
@@ -437,6 +467,7 @@ function drawMembers(main, list, chs) {
       { h: 'Member', f: r => `<b>${esc(r.name)}</b>${r.leader_title ? ' ' + pill(r.leader_title, 'approved') : ''} ${progPill(r.programme)}<br><span class="muted">${esc(r.phone || '')}</span>` },
       { h: 'Business', f: r => `${esc(r.business_name || '')}<br><span class="muted">${esc(r.category || '')}</span>` },
       { h: 'Chapter', f: r => esc(r.chapter) },
+      { h: 'Inductions', num: 1, f: r => r.inductions ? `<b>${r.inductions}</b>` : '<span class="muted">0</span>' },
       { h: 'Membership until', f: r => r.membership_expires ? (r.membership_expires < today ? pill('expired ' + r.membership_expires, 'red') : esc(r.membership_expires)) : pill('unpaid', 'amber') },
       { h: 'Status', f: r => pill(r.status) },
       { h: 'App login', f: r => !r.phone ? pill('no mobile', 'red') : r.has_login ? pill('given', 'green') : pill('not given', 'amber') },
@@ -486,7 +517,7 @@ function showLoginCards(cards) {
 
 async function memberForm(m, chs, chapterId) {
   const chId = m?.chapter_id || chapterId || chs[0]?.id;
-  const cats = await categoriesFor(chId);
+  const [cats, mates] = await Promise.all([categoriesFor(chId), chapterMembers(chId)]);
   const { form } = modal(m ? 'Edit ' + m.name : 'Add member', `
     <div class="grid2">${field('Full name', `<input name="name" value="${esc(m?.name || '')}" required>`)}
     ${field('Mobile (used to log in)', `<input name="phone" inputmode="tel" value="${esc(m?.phone || '')}" ${m ? '' : 'required'} placeholder="98765 43210">`)}
@@ -495,10 +526,12 @@ async function memberForm(m, chs, chapterId) {
     ${field('Chapter', `<select name="chapter_id">${chs.map(c => opt(c.id, c.name, chId)).join('')}</select>`)}
     <div class="field" id="catf"><label>Category</label>${categorySelect(cats, m?.category_id)}</div>
     ${field('Membership valid until', `<input name="membership_expires" type="date" value="${esc(m?.membership_expires || '')}">`)}
+    <div class="field" id="indf"><label>Inducted by (the member who brought them in)</label>${memberSelect(mates, m?.inducted_by, 'inducted_by', m?.id, m?.inducted_by_name)}</div>
+    ${field('Induction date', `<input name="inducted_on" type="date" value="${esc(m?.inducted_on || '')}">`)}
     ${m ? field('Leader title', `<select name="leader_title"><option value="">— None —</option>${LEADER_TITLES.map(t => opt(t, t, m.leader_title)).join('')}</select>`) : ''}
     ${m ? field('Status', `<select name="status">${opt('active', 'Active', m.status)}${opt('inactive', 'Inactive (blocks app login)', m.status)}</select>`) : ''}
     ${m && isHQ() ? field('Role', `<select name="role">${['member', 'chapter_leader', 'partner', 'super_admin'].map(r => opt(r, r.replace('_', ' '), m.role)).join('')}</select>`) : ''}
-    </div><p class="muted">Fees for new members are recorded under Payments.</p>`,
+    </div><p class="muted">Fees for new members are recorded under Payments.${m?.inductions ? ` ${esc(m.name)} has inducted <b>${m.inductions}</b> member${m.inductions === 1 ? '' : 's'}.` : ''}</p>`,
     [{ label: m ? 'Save' : 'Add member', onClick: async (f, close) => {
       const v = formValues(f);
       Object.keys(v).forEach(k => { if (v[k] === '') v[k] = null; });
@@ -508,6 +541,8 @@ async function memberForm(m, chs, chapterId) {
     } }]);
   $('[name=chapter_id]', form).onchange = async e => {
     $('#catf', form).innerHTML = '<label>Category</label>' + categorySelect(await categoriesFor(e.target.value), m?.category_id);
+    const keep = $('[name=inducted_by]', form).value;
+    $('#indf', form).innerHTML = '<label>Inducted by (the member who brought them in)</label>' + memberSelect(await chapterMembers(e.target.value), keep, 'inducted_by', m?.id, m?.inducted_by_name);
   };
 }
 
@@ -667,6 +702,8 @@ PAGES.chapter = async (main, id) => {
         : '<p class="muted">No leaders yet. Open a member (Edit) and choose a leader title.</p>'}</div>
       <div class="card"><h2 style="margin-top:0">Upcoming meetings</h2>${c.upcoming_meetings.length ? `<table class="mini">${c.upcoming_meetings.map(m => `<tr><td><a href="#meeting/${m.id}">${esc(m.meeting_date)}</a></td><td class="num">${esc(m.start_time)}</td></tr>`).join('')}</table>`
         : `<p class="muted">None scheduled.</p><a class="btn sm alt" href="#meetings/${c.id}">Schedule meetings</a>`}
+        <h2>Top inducters</h2>${c.top_inducters.length ? `<table class="mini">${c.top_inducters.map(t => `<tr><td><b>${esc(t.name)}</b><br><span class="muted">${esc(t.business_name || '')}</span></td><td class="num">${t.inductions}</td></tr>`).join('')}</table><a class="btn sm ghost" href="#reports/inductions">Inductions report</a>`
+          : '<p class="muted">No inductions recorded yet. Set "Inducted by" on a member (Edit) or when approving an application.</p>'}
         ${c.industry_groups.length ? `<h2>Industries</h2><table class="mini">${c.industry_groups.map(g => `<tr><td>${esc(g.group)}</td><td class="num">${g.categories}</td></tr>`).join('')}</table>` : ''}</div>
     </div>
     <div class="top" style="margin:22px 0 10px"><h2 style="margin:0">Members (${c.member_count})</h2>

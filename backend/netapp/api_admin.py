@@ -336,7 +336,8 @@ def update_category(cid):
 @admin_only
 def list_visitors():
     s, p = scope_sql("v.chapter_id", scope_chapter_ids())
-    return jsonify(many("SELECT v.*, ch.name AS chapter FROM visitors v LEFT JOIN chapters ch ON ch.id = v.chapter_id "
+    return jsonify(many("SELECT v.*, ch.name AS chapter, ib.name AS invited_by_name FROM visitors v "
+                        "LEFT JOIN chapters ch ON ch.id = v.chapter_id LEFT JOIN users ib ON ib.id = v.invited_by "
                         "WHERE 1=1" + s + " ORDER BY v.created_at DESC LIMIT 500", p))
 
 
@@ -347,11 +348,37 @@ def update_visitor(vid):
     if not v:
         raise ApiError("Visitor not found", 404)
     check_chapter(v["chapter_id"])
-    status = body().get("status")
-    if status not in ("booked", "attended", "applied", "no_show", "not_interested"):
-        raise ApiError("Unknown status")
-    execute("UPDATE visitors SET status = ? WHERE id = ?", (status, vid))
+    d = body()
+    if "status" in d:
+        if d["status"] not in ("booked", "attended", "applied", "no_show", "not_interested"):
+            raise ApiError("Unknown status")
+        execute("UPDATE visitors SET status = ? WHERE id = ?", (d["status"], vid))
+    if "invited_by" in d:
+        execute("UPDATE visitors SET invited_by = ? WHERE id = ?", (_inductor(d["invited_by"]), vid))
     return jsonify(one("SELECT * FROM visitors WHERE id = ?", (vid,)))
+
+
+def _inductor(value, member_id=None):
+    """Check the member picked as 'inducted by' / 'invited by'; blank clears it."""
+    if value in (None, ""):
+        return None
+    uid = to_int(value, "inducted_by")
+    if member_id is not None and uid == member_id:
+        raise ApiError("A member can't induct themselves")
+    u = one("SELECT id, chapter_id FROM users WHERE id = ?", (uid,))
+    if not u or not u["chapter_id"]:
+        raise ApiError("Pick a member for 'inducted by'")
+    check_chapter(u["chapter_id"])
+    return uid
+
+
+def _induction_date(value):
+    if value in (None, ""):
+        return None
+    try:
+        return date.fromisoformat(str(value)[:10]).isoformat()
+    except ValueError:
+        raise ApiError("Induction date must look like 2026-12-31")
 
 
 @bp.get("/applications")
@@ -365,8 +392,11 @@ def list_applications():
     return jsonify(many(
         "SELECT a.*, ch.name AS chapter, c.name AS category, "
         "CASE WHEN ch.category_exclusive = 1 THEN (SELECT u.name FROM users u WHERE u.chapter_id = a.chapter_id "
-        " AND u.category_id = a.category_id AND u.status='active' LIMIT 1) END AS category_taken_by "
-        "FROM applications a LEFT JOIN chapters ch ON ch.id = a.chapter_id "
+        " AND u.category_id = a.category_id AND u.status='active' LIMIT 1) END AS category_taken_by, "
+        "(SELECT v.invited_by FROM visitors v WHERE v.phone = a.phone AND v.invited_by IS NOT NULL "
+        " ORDER BY v.id DESC LIMIT 1) AS visitor_invited_by, ib.name AS inducted_by_name "
+        "FROM applications a LEFT JOIN users nu ON nu.id = a.user_id LEFT JOIN users ib ON ib.id = nu.inducted_by "
+        "LEFT JOIN chapters ch ON ch.id = a.chapter_id "
         "LEFT JOIN categories c ON c.id = a.category_id WHERE 1=1" + s + " ORDER BY a.created_at DESC", p))
 
 
@@ -387,6 +417,7 @@ def approve_application(aid):
     if programme not in PROGRAMMES:
         raise ApiError("Programme must be business, udyamini or yuva")
     existing = one("SELECT * FROM users WHERE phone = ?", (a["phone"],))
+    inducted_by = _inductor(d.get("inducted_by"), existing["id"] if existing else None)
     if existing and existing["status"] == "active":
         raise ApiError("A member with this phone number already exists", 409)
     check_seat(chapter_id, category_id, existing["id"] if existing else None)
@@ -401,6 +432,9 @@ def approve_application(aid):
                       (a["phone"], a["email"], a["name"], a["business_name"], category_id, chapter_id, a["about"]))
     execute("UPDATE applications SET status='approved', reviewed_by=?, user_id=?, chapter_id=?, category_id=? "
             "WHERE id=?", (g.user["id"], uid, chapter_id, category_id, aid))
+    if inducted_by:
+        execute("UPDATE users SET inducted_by = ?, inducted_on = ? WHERE id = ?",
+                (inducted_by, local_now().date().isoformat(), uid))
     sponsor_id = None
     if programme != "business":
         sponsor_id = d.get("sponsor_id") or (one("SELECT id FROM sponsors WHERE kind='launch_offer' AND active=1 "
@@ -452,11 +486,12 @@ def _member_in_scope(uid):
 
 MEMBER_LIST = ("SELECT u.id, u.name, u.phone, u.email, u.role, u.leader_title, u.business_name, u.status, "
                "u.membership_expires, u.created_at, u.category_id, cat.name AS category, u.chapter_id, "
-               "u.programme, u.mentor_id, u.sponsor_id, "
+               "u.programme, u.mentor_id, u.sponsor_id, u.inducted_by, u.inducted_on, ib.name AS inducted_by_name, "
+               "(SELECT COUNT(*) FROM users x WHERE x.inducted_by = u.id) AS inductions, "
                "CASE WHEN u.password_hash IS NULL THEN 0 ELSE 1 END AS has_login, "
                "ch.name AS chapter, ci.name AS city FROM users u "
                "LEFT JOIN categories cat ON cat.id = u.category_id LEFT JOIN chapters ch ON ch.id = u.chapter_id "
-               "LEFT JOIN cities ci ON ci.id = ch.city_id ")
+               "LEFT JOIN cities ci ON ci.id = ch.city_id LEFT JOIN users ib ON ib.id = u.inducted_by ")
 
 
 @bp.get("/members")
@@ -490,11 +525,13 @@ def create_member():
         raise ApiError("A member with this mobile number already exists", 409)
     category_id = to_int(d["category_id"], "category_id") if d.get("category_id") else None
     check_seat(chapter_id, category_id)
-    uid = execute("INSERT INTO users(phone, email, name, business_name, category_id, chapter_id, membership_expires) "
-                  "VALUES(?,?,?,?,?,?,?)",
+    inducted_by = _inductor(d.get("inducted_by"))
+    inducted_on = _induction_date(d.get("inducted_on")) or (local_now().date().isoformat() if inducted_by else None)
+    uid = execute("INSERT INTO users(phone, email, name, business_name, category_id, chapter_id, membership_expires, "
+                  "inducted_by, inducted_on) VALUES(?,?,?,?,?,?,?,?,?)",
                   (phone, (d.get("email") or "").strip().lower() or None, name.strip(),
                    (d.get("business_name") or "").strip() or None, category_id, chapter_id,
-                   d.get("membership_expires") or None))
+                   d.get("membership_expires") or None, inducted_by, inducted_on))
     audit(g.user["id"], "create_member", "users", uid)
     return jsonify(one(MEMBER_LIST + "WHERE u.id = ?", (uid,))), 201
 
@@ -507,12 +544,16 @@ def update_member(uid):
         raise ApiError("Member not found", 404)
     check_chapter(m["chapter_id"])
     d = pick(body(), ("name", "business_name", "email", "category_id", "chapter_id", "status",
-                      "membership_expires", "leader_title", "role"))
+                      "membership_expires", "leader_title", "role", "inducted_by", "inducted_on"))
     for k in ("business_name", "email", "category_id", "membership_expires", "leader_title"):
         if k in d and (d[k] is None or str(d[k]).strip() == ""):
             d[k] = None                      # blank = cleared (an empty email would break the email check)
     if d.get("email"):
         d["email"] = str(d["email"]).strip().lower()
+    if "inducted_by" in d:
+        d["inducted_by"] = _inductor(d["inducted_by"], uid)
+    if "inducted_on" in d:
+        d["inducted_on"] = _induction_date(d["inducted_on"])
     if "name" in d and not str(d["name"] or "").strip():
         raise ApiError("Name can't be empty")
     if not d.get("chapter_id", m["chapter_id"]):

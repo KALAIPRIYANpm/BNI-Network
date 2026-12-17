@@ -65,6 +65,8 @@ CREATE TABLE IF NOT EXISTS users (
     programme_joined   TEXT,                           -- date the member entered Udyamini / Yuva
     mentor_id          INTEGER REFERENCES users(id) CHECK (mentor_id IS NULL OR mentor_id <> id),
     sponsor_id         INTEGER REFERENCES sponsors(id),
+    inducted_by        INTEGER REFERENCES users(id) CHECK (inducted_by IS NULL OR inducted_by <> id),  -- member who brought them in
+    inducted_on        TEXT CHECK (inducted_on IS NULL OR date(inducted_on) IS NOT NULL),
     membership_expires TEXT CHECK (membership_expires IS NULL OR date(membership_expires) IS NOT NULL),
     token_version      INTEGER NOT NULL DEFAULT 1,
     created_at         TEXT NOT NULL DEFAULT (datetime('now'))

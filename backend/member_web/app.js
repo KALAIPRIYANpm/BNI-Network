@@ -288,6 +288,9 @@ PAGES.home = async view => {
         <div class="tile"><b>${money(s.tyfcb_received)}</b><span>Business you received</span></div>
         <div class="tile"><b>${s.one_to_ones}</b><span>One-to-ones</span></div>
         <div class="tile"><b>${s.attendance_rate == null ? '–' : Math.round(s.attendance_rate * 100) + '%'}</b><span>Attendance</span></div></div>
+      <div class="section-t"><h3>Members you inducted</h3><span>${d.inductions || 0}</span></div>
+      ${d.inductions ? `<div class="list">${d.inducted.map(x => `<div class="item">${avatar(x.name)}<div class="main"><b>${esc(x.name)}</b><span>${x.inducted_on ? 'Joined ' + esc(niceDate(x.inducted_on)) : 'Member'}</span></div></div>`).join('')}</div>`
+        : '<div class="card"><small>No inductions yet. Invite a business owner to the next meeting: when they join, the chapter records you as the member who inducted them.</small></div>'}
     </div>`;
   if ($('#ci')) $('#ci').onclick = checkInSheet;
   $$('[data-a]', view).forEach(b => (b.onclick = () => ({ ref: () => referralSheet(), tyfcb: () => tyfcbSheet(), o2o: () => oneToOneSheet(), ci: checkInSheet })[b.dataset.a]()));
@@ -726,6 +729,8 @@ PAGES.chapter = async view => {
     ${c.upcoming_meetings.length ? `<div class="section-t"><h3>Coming up</h3></div><div class="list">${c.upcoming_meetings.map(m => { const d = parseDay(m.meeting_date);
       return `<a class="item ${m.meeting_date === t ? 'today' : ''}" href="#meetings"><div class="meet-day"><b>${d.getDate()}</b><span>${MONTHS[d.getMonth()]}</span></div>
       <div class="main"><b>${m.meeting_date === t ? 'Today' : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()]}</b><span>Starts ${esc(m.start_time)}</span></div></a>`; }).join('')}</div>` : ''}
+    ${c.top_inducters.length ? `<div class="section-t"><h3>Top inducters</h3></div><div class="list">${c.top_inducters.map(m => `<a class="item" href="#member/${m.id}">${avatar(m.name)}
+      <div class="main"><b>${esc(m.name)}${m.id === S.user?.id ? ' (you)' : ''}</b><span>${m.inductions} member${m.inductions === 1 ? '' : 's'} inducted</span></div>${icon('chev', 'i chev')}</a>`).join('')}</div>` : ''}
     <div class="section-t"><h3>Members by category</h3><span>${c.member_count}</span></div>
     <div class="search">${icon('search')}<input id="cq" placeholder="Find a member or category"></div>
     <div id="cats"></div></div>`;

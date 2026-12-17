@@ -64,6 +64,10 @@ def chapter_overview(cid, since_days=90):
                              "WHERE u.chapter_id = ? AND r.created_at >= ?", (cid, since))["n"],
         "business_closed_total": one("SELECT COALESCE(SUM(t.amount),0) n FROM tyfcb t JOIN users u ON u.id = t.user_id "
                                      "WHERE u.chapter_id = ?", (cid,))["n"],
+        "top_inducters": many(
+            "SELECT u.id, u.name, u.business_name, COUNT(x.id) AS inductions FROM users u "
+            "JOIN users x ON x.inducted_by = u.id WHERE u.chapter_id = ? AND u.status = 'active' "
+            "GROUP BY u.id, u.name, u.business_name ORDER BY inductions DESC, u.name LIMIT 5", (cid,)),
     }
 
 

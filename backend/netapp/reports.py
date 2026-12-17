@@ -1,4 +1,4 @@
-"""Reports for the admin panel: traffic signal, attendance and chapter comparison.
+"""Reports for the admin panel: traffic signal, attendance, inductions and chapter comparison.
 
 Every report is scoped by role (HQ: all, partner: their city, leader: their chapter) and can be
 downloaded with ?format=csv (opens in Excel, rupee sign included).
@@ -172,3 +172,34 @@ def chapters():
                ("one_to_ones", "One-to-ones"), ("visitors", "Visitors"), ("new_members", "New members")]
     return _respond(f"chapter-comparison-{frm}-to-{to}", {"summary": {"from": frm, "to": to}, "rows": rows},
                     columns, rows)
+
+
+# ---------------------------------------------------------------- inductions
+@bp.get("/inductions")
+@admin_only
+def inductions():
+    """New members each member brought in: in the dates chosen (by induction date) and all time."""
+    frm, to = _dates()
+    totals = {r["inducted_by"]: r for r in many(
+        "SELECT inducted_by, COUNT(*) AS total, "
+        "SUM(CASE WHEN inducted_on BETWEEN ? AND ? THEN 1 ELSE 0 END) AS in_dates "
+        "FROM users WHERE inducted_by IS NOT NULL GROUP BY inducted_by", (frm, to))}
+    names = {}
+    for r in many("SELECT inducted_by, name FROM users WHERE inducted_by IS NOT NULL AND inducted_on BETWEEN ? AND ? "
+                  "ORDER BY inducted_on, name", (frm, to)):
+        names.setdefault(r["inducted_by"], []).append(r["name"])
+    rows = []
+    for ch in _chapters():
+        for m in _members(ch["id"]):
+            t = totals.get(m["id"], {})
+            rows.append({"member": m["name"], "business": m["business_name"], "chapter": ch["name"],
+                         "inductions": int(t.get("in_dates") or 0), "inductions_total": int(t.get("total") or 0),
+                         "inducted": ", ".join(names.get(m["id"], []))})
+    rows.sort(key=lambda r: (-r["inductions"], -r["inductions_total"], r["member"]))
+    summary = {"from": frm, "to": to, "inductions": sum(r["inductions"] for r in rows),
+               "members_inducting": sum(1 for r in rows if r["inductions"]),
+               "inductions_total": sum(r["inductions_total"] for r in rows)}
+    columns = [("member", "Member"), ("business", "Business"), ("chapter", "Chapter"),
+               ("inductions", "Inductions in these dates"), ("inducted", "Members inducted in these dates"),
+               ("inductions_total", "Inductions (all time)")]
+    return _respond(f"inductions-report-{frm}-to-{to}", {"summary": summary, "rows": rows}, columns, rows)

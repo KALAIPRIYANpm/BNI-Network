@@ -524,3 +524,53 @@ def test_database_checks_hold_without_the_api(app):
                 continue   # MySQL cannot put this rule in a CHECK; the API enforces it (see schema_mysql.sql)
             with pytest.raises(IntegrityError):
                 db.execute(sql)
+
+
+# ------------------------------------------------------------------ inductions
+def test_inductions_recorded_counted_and_reported(client):
+    ah = login_admin(client)
+    members = client.get("/api/admin/members?status=active", headers=ah).json
+    rahul = next(m for m in members if m["phone"] == "+919000000001")
+    priya = next(m for m in members if m["phone"] == "+919000000002")
+    assert rahul["inductions"] == 0
+
+    # The visitor's inviter is offered as the suggestion when they apply
+    visitor = client.get("/api/admin/visitors", headers=ah).json[0]
+    r = client.patch(f"/api/admin/visitors/{visitor['id']}", headers=ah, json={"invited_by": priya["id"]})
+    assert r.status_code == 200 and r.json["invited_by"] == priya["id"]
+
+    # Approving an application records who inducted the new member
+    app_ = client.get("/api/admin/applications?status=pending", headers=ah).json[0]
+    r = client.post(f"/api/admin/applications/{app_['id']}/approve", headers=ah, json={"inducted_by": rahul["id"]})
+    assert r.status_code == 200, r.json
+    approved = client.get("/api/admin/applications?status=approved", headers=ah).json[0]
+    assert approved["inducted_by_name"] == rahul["name"]
+
+    # An existing member can be marked as inducted by someone, with a past date; not by themselves
+    r = client.patch(f"/api/admin/members/{priya['id']}", headers=ah,
+                     json={"inducted_by": rahul["id"], "inducted_on": "2025-01-15"})
+    assert r.status_code == 200 and r.json["inducted_by_name"] == rahul["name"]
+    assert client.patch(f"/api/admin/members/{rahul['id']}", headers=ah,
+                        json={"inducted_by": rahul["id"]}).status_code == 400
+    assert client.patch(f"/api/admin/members/{priya['id']}", headers=ah,
+                        json={"inducted_on": "15/01/2025"}).status_code == 400
+
+    members = client.get("/api/admin/members?status=active", headers=ah).json
+    assert next(m for m in members if m["id"] == rahul["id"])["inductions"] == 2
+
+    # Report: one induction in the last 90 days (Karan), two all time
+    rep = client.get("/api/admin/reports/inductions", headers=ah).json
+    top = rep["rows"][0]
+    assert top["member"] == rahul["name"] and top["inductions"] == 1 and top["inductions_total"] == 2
+    assert top["inducted"] == "Karan Mehta"
+    assert rep["summary"]["inductions"] == 1 and rep["summary"]["inductions_total"] == 2
+    csv_ = client.get("/api/admin/reports/inductions?format=csv", headers=ah)
+    assert "Inductions (all time)" in csv_.get_data(as_text=True)
+
+    # Chapter page leaderboard and the member's own home screen
+    details = client.get(f"/api/admin/chapters/{rahul['chapter_id']}/details", headers=ah).json
+    assert details["top_inducters"][0]["id"] == rahul["id"] and details["top_inducters"][0]["inductions"] == 2
+    mh, _ = login_member(client, "9000000001")
+    dash = client.get("/api/me/dashboard", headers=mh).json
+    assert dash["inductions"] == 2 and {x["name"] for x in dash["inducted"]} == {"Karan Mehta", priya["name"]}
+    assert client.get("/api/chapter", headers=mh).json["top_inducters"][0]["inductions"] == 2

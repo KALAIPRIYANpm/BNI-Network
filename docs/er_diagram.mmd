@@ -56,6 +56,8 @@ erDiagram
         text programme_joined
         integer mentor_id FK
         integer sponsor_id FK
+        integer inducted_by FK
+        text inducted_on
         text membership_expires
         integer token_version
         text created_at
@@ -244,6 +246,7 @@ erDiagram
     }
     users ||--o{ cities : "partner_user_id"
     cities ||--o{ chapters : "city_id"
+    users ||--o{ users : "inducted_by"
     sponsors ||--o{ users : "sponsor_id"
     users ||--o{ users : "mentor_id"
     cities ||--o{ users : "city_id"

@@ -186,6 +186,10 @@ def _migrate_mysql(db):
         db.execute("ALTER TABLE users DROP COLUMN chapter_category_seat")
     if not has_index("users", "ix_users_chapter_category"):
         db.execute("CREATE INDEX ix_users_chapter_category ON users(chapter_id, category_id)")
+    if not has_column("users", "inducted_by"):
+        db.execute("ALTER TABLE users ADD COLUMN inducted_by INT, ADD COLUMN inducted_on VARCHAR(19), "
+                   "ADD KEY ix_users_inducted_by (inducted_by), "
+                   "ADD CONSTRAINT fk_users_inducted_by FOREIGN KEY (inducted_by) REFERENCES users(id)")
 
 
 def _migrate(db):
@@ -198,7 +202,9 @@ def _migrate(db):
                   ("programme", "TEXT NOT NULL DEFAULT 'business'"),
                   ("programme_joined", "TEXT"),
                   ("mentor_id", "INTEGER REFERENCES users(id)"),
-                  ("sponsor_id", "INTEGER REFERENCES sponsors(id)")],
+                  ("sponsor_id", "INTEGER REFERENCES sponsors(id)"),
+                  ("inducted_by", "INTEGER REFERENCES users(id) CHECK (inducted_by IS NULL OR inducted_by <> id)"),
+                  ("inducted_on", "TEXT CHECK (inducted_on IS NULL OR date(inducted_on) IS NOT NULL)")],
         "applications": [("programme", "TEXT NOT NULL DEFAULT 'business'")],
         "chapters": [("chapter_type", "TEXT NOT NULL DEFAULT 'mixed'"),
                      ("about", "TEXT"),
@@ -214,6 +220,7 @@ def _migrate(db):
                     db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
         # Category exclusivity moved from a unique index to a per-chapter setting checked by the app.
         db.execute("DROP INDEX IF EXISTS ux_chapter_category")
+        db.execute("CREATE INDEX IF NOT EXISTS ix_users_inducted_by ON users(inducted_by)")
     # Starter categories for Udyamini / Yuva, added to databases created before they existed
     if db.execute("SELECT COUNT(*) FROM categories").fetchone()[0]:
         with open(os.path.join(BACKEND_DIR, "seed_categories.json"), encoding="utf-8") as fh:

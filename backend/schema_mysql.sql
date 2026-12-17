@@ -73,17 +73,21 @@ CREATE TABLE IF NOT EXISTS users (
     programme_joined   VARCHAR(19),
     mentor_id          INT,
     sponsor_id         INT,
+    inducted_by        INT,                        -- member who brought them in (not itself: checked by the app)
+    inducted_on        VARCHAR(19) CHECK (inducted_on IS NULL OR STR_TO_DATE(LEFT(inducted_on, 10), '%Y-%m-%d') IS NOT NULL),
     membership_expires VARCHAR(19) CHECK (membership_expires IS NULL OR STR_TO_DATE(LEFT(membership_expires, 10), '%Y-%m-%d') IS NOT NULL),
     token_version      INT NOT NULL DEFAULT 1,
     created_at         VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),
     -- Category exclusivity is a per-chapter choice (chapters.category_exclusive), checked by the application.
     KEY ix_users_chapter_category (chapter_id, category_id),
     KEY ix_users_chapter (chapter_id),
+    KEY ix_users_inducted_by (inducted_by),
     FOREIGN KEY (category_id) REFERENCES categories(id),
     FOREIGN KEY (chapter_id) REFERENCES chapters(id),
     FOREIGN KEY (city_id) REFERENCES cities(id),
     FOREIGN KEY (mentor_id) REFERENCES users(id),
-    FOREIGN KEY (sponsor_id) REFERENCES sponsors(id)
+    FOREIGN KEY (sponsor_id) REFERENCES sponsors(id),
+    FOREIGN KEY (inducted_by) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS otp_codes (

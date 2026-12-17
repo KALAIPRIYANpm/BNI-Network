@@ -77,7 +77,9 @@ def dashboard():
     new_enq = one("SELECT COUNT(*) AS n FROM enquiries WHERE member_id = ? AND status = 'new'", (uid,))["n"]
     exp = g.user["membership_expires"]
     days_left = (date.fromisoformat(exp) - date.today()).days if exp else None
+    inducted = many("SELECT name, inducted_on FROM users WHERE inducted_by = ? ORDER BY inducted_on DESC, name", (uid,))
     return jsonify({"stats": member_stats(uid), "next_meeting": nxt, "unread_notifications": unread,
+                    "inductions": len(inducted), "inducted": inducted[:10],
                     "new_enquiries": new_enq, "roi": roi_summary(uid),
                     "membership_expires": exp, "membership_days_left": days_left})
 
