@@ -3,7 +3,7 @@
 # keeping ?ssl-mode=REQUIRED at the end.
 services:
   - type: web
-    name: bni-network
+    name: tides-networking-forum   # becomes https://tides-networking-forum.onrender.com
     runtime: docker
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
