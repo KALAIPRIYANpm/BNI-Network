@@ -288,9 +288,10 @@ PAGES.home = async view => {
         <div class="tile"><b>${money(s.tyfcb_received)}</b><span>Business you received</span></div>
         <div class="tile"><b>${s.one_to_ones}</b><span>One-to-ones</span></div>
         <div class="tile"><b>${s.attendance_rate == null ? '–' : Math.round(s.attendance_rate * 100) + '%'}</b><span>Attendance</span></div></div>
-      <div class="section-t"><h3>Members you inducted</h3><span>${d.inductions || 0}</span></div>
-      ${d.inductions ? `<div class="list">${d.inducted.map(x => `<div class="item">${avatar(x.name)}<div class="main"><b>${esc(x.name)}</b><span>${x.inducted_on ? 'Joined ' + esc(niceDate(x.inducted_on)) : 'Member'}</span></div></div>`).join('')}</div>`
-        : '<div class="card"><small>No inductions yet. Invite a business owner to the next meeting: when they join, the chapter records you as the member who inducted them.</small></div>'}
+      <div class="section-t"><h3>Members you inducted</h3><span>${d.inductions || 0} till date</span></div>
+      ${d.inductions_before ? `<div class="card"><small>${d.inductions_before} before the platform${d.inducted.length ? ', plus the members below' : ''}.</small></div>` : ''}
+      ${d.inducted.length ? `<div class="list">${d.inducted.map(x => `<div class="item">${avatar(x.name)}<div class="main"><b>${esc(x.name)}</b><span>${x.inducted_on ? 'Joined ' + esc(niceDate(x.inducted_on)) : 'Member'}</span></div></div>`).join('')}</div>`
+        : d.inductions ? '' : '<div class="card"><small>No inductions yet. Invite a business owner to the next meeting: when they join, the chapter records you as the member who inducted them.</small></div>'}
     </div>`;
   if ($('#ci')) $('#ci').onclick = checkInSheet;
   $$('[data-a]', view).forEach(b => (b.onclick = () => ({ ref: () => referralSheet(), tyfcb: () => tyfcbSheet(), o2o: () => oneToOneSheet(), ci: checkInSheet })[b.dataset.a]()));

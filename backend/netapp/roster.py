@@ -8,6 +8,8 @@ Accepted columns (header names are matched loosely, any order; only a name colum
     industry_group  "Industry group", "Group" (used only when a new category is created)
     email           "Email"
     leader_title    "Title", "Role", "Leader title"
+    inducted_by     "Inducted by (sponsor)", "Inducted by", "Sponsor", "Invited by": a member of the chapter, by name
+    joined_on       "Joined on", "Joining date", "Induction date": 2026-12-31, 31-12-2026, 31/12/2026 or 31 Dec 2026
 
 Members are matched by mobile number (or, without one, by name inside the chapter), so running the same file again
 updates people instead of adding them twice. With dry_run nothing is saved: the report says what would happen.
@@ -15,6 +17,7 @@ updates people instead of adding them twice. With dry_run nothing is saved: the 
 import csv
 import io
 import re
+from datetime import datetime
 
 from .auth import normalize_phone
 from .db import get_db, one
@@ -30,7 +33,13 @@ HEADERS = {
     "industry_group": ("industry group", "industry_group", "group", "industry"),
     "email": ("email", "e-mail", "email id"),
     "leader_title": ("title", "role", "leader title", "leader_title", "position"),
+    "inducted_by": ("inducted by (sponsor)", "inducted by", "inducted_by", "sponsor", "sponsored by", "invited by",
+                    "brought in by"),
+    "joined_on": ("joined on", "joined", "joining date", "date of joining", "date joined", "induction date",
+                  "inducted on", "joined_on"),
 }
+DATE_FORMATS = ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%d.%m.%Y", "%d-%b-%Y", "%d %b %Y", "%d-%B-%Y", "%d %B %Y",
+                "%d/%m/%y", "%d-%m-%y", "%d-%b-%y", "%Y/%m/%d")
 DEFAULT_GROUP = "Other Services"
 MAX_ROWS = 2000
 
@@ -50,6 +59,18 @@ def split_name(raw):
     if m and m.group(1):
         return m.group(1).strip(), m.group(2).strip()
     return raw, ""
+
+
+def parse_date(raw):
+    """'31/12/2026', '31-Dec-2026', '2026-12-31 00:00:00' ... -> '2026-12-31'; None when it isn't a date."""
+    raw = (raw or "").strip()
+    for candidate in (raw, raw[:10]):
+        for fmt in DATE_FORMATS:
+            try:
+                return datetime.strptime(candidate, fmt).date().isoformat()
+            except ValueError:
+                pass
+    return None
 
 
 def parse(text):
@@ -179,6 +200,8 @@ def import_members(chapter_id, records, dry_run=False, create_categories=True, a
                      rec.get("leader_title"))).lastrowid
                 line["action"] = "added"
                 report["created"] += 1
+            line["_rec"] = rec
+        _set_inducted_by(db, chapter_id, report)
         if dry_run:
             db.rollback()
         else:
@@ -189,5 +212,39 @@ def import_members(chapter_id, records, dry_run=False, create_categories=True, a
     except Exception:
         db.rollback()
         raise
+    for line in report["rows"]:
+        line.pop("_rec", None)
     report["warnings"] = sum(1 for r in report["rows"] if r["notes"])
     return report
+
+
+def _set_inducted_by(db, chapter_id, report):
+    """Second pass, once everyone is in: 'Inducted by' names -> members of the chapter, plus 'Joined on'."""
+    people = [dict(r) for r in db.execute("SELECT id, name FROM users WHERE chapter_id = ?", (chapter_id,)).fetchall()]
+    for line in report["rows"]:
+        rec, uid = line.get("_rec"), line.get("id")
+        if not rec or not uid:
+            continue
+        joined = None
+        if rec.get("joined_on"):
+            joined = parse_date(rec["joined_on"])
+            if not joined:
+                line["notes"].append(f"Joined on '{rec['joined_on']}' is not a date: not saved")
+        inducter = None
+        if rec.get("inducted_by"):
+            want = split_name(rec["inducted_by"])[0].lower()
+            found = [p for p in people if p["name"].lower() == want] or \
+                    [p for p in people if p["name"].lower().startswith(want) or want.startswith(p["name"].lower())]
+            found = [p for p in found if p["id"] != uid]
+            if len(found) == 1:
+                inducter = found[0]["id"]
+                line["inducted_by"] = found[0]["name"]
+            else:
+                line["notes"].append(f"Inducted by '{rec['inducted_by']}': "
+                                     + ("more than one member matches" if found else "no member of this chapter "
+                                        "has that name") + ": set it under Members")
+        if inducter:
+            db.execute("UPDATE users SET inducted_by = ?, inducted_on = COALESCE(?, inducted_on) WHERE id = ?",
+                       (inducter, joined, uid))
+        elif joined:
+            db.execute("UPDATE users SET inducted_on = ? WHERE id = ?", (joined, uid))

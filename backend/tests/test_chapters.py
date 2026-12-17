@@ -55,6 +55,31 @@ def test_import_reads_name_with_business_in_brackets_and_tabs(client):
     assert (m["name"], m["business_name"]) == ("Anand Raju", "Ideal Drapes & Décor")
 
 
+def test_import_reads_inducted_by_and_joined_on(client):
+    ah = login_admin(client)
+    ch = _new_chapter(client, ah)
+    text = ("Name,Phone,Inducted by (sponsor),Joined on\n"
+            "Alka Jain,9811100001,,01/02/2024\n"
+            "Ravi Kumar,9811100002,Alka Jain,15-Mar-2025\n"
+            "Sita Rao,9811100003,Alka,2026-01-10\n"          # first name only: still one clear match
+            "Old Member,9811100004,Nobody Here,someday\n")
+    r = client.post(f"/api/admin/chapters/{ch['id']}/import", json={"csv": text, "dry_run": False}, headers=ah).json
+    assert r["created"] == 4
+    notes = {x["name"]: x["notes"] for x in r["rows"]}
+    assert "_rec" not in r["rows"][0]
+    assert any("Nobody Here" in n for n in notes["Old Member"]) and any("someday" in n for n in notes["Old Member"])
+    members = {m["name"]: m for m in client.get(f"/api/admin/members?chapter_id={ch['id']}", headers=ah).json}
+    assert (members["Ravi Kumar"]["inducted_by_name"], members["Ravi Kumar"]["inducted_on"]) == ("Alka Jain", "2025-03-15")
+    assert members["Sita Rao"]["inducted_by_name"] == "Alka Jain"
+    assert (members["Alka Jain"]["inducted_by"], members["Alka Jain"]["inducted_on"]) == (None, "2024-02-01")
+    assert members["Alka Jain"]["inductions"] == 2
+
+    # A dry run saves nothing
+    ch2 = _new_chapter(client, ah, name="Basavanagudi")
+    client.post(f"/api/admin/chapters/{ch2['id']}/import", json={"csv": text.replace("98111", "98222")}, headers=ah)
+    assert client.get(f"/api/admin/members?chapter_id={ch2['id']}", headers=ah).json == []
+
+
 def test_import_keeps_people_in_their_own_chapter(client):
     ah = login_admin(client)
     ch = _new_chapter(client, ah)

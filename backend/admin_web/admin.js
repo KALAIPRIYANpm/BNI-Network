@@ -295,10 +295,10 @@ PAGES.dashboard = async main => {
 const REPORTS = {
   traffic: { title: 'Traffic signal report', note: 'Member scores over the last 90 days: attendance, referrals, one-to-ones and closed business.' },
   attendance: { title: 'Attendance report', note: 'Present, late, substitute, medical and absent counts for each member in the dates chosen.' },
-  inductions: { title: 'Inductions', note: 'New members each member brought in, counted by induction date for the dates chosen, plus the all-time total. Set "Inducted by" when approving an application or on Members → Edit.' },
   chapters: { title: 'Chapter comparison', note: 'Every chapter side by side for the dates chosen. Signal counts and attendance cover the last 90 days.' },
 };
 PAGES.reports = async (main, tab = 'traffic') => {
+  if (tab === 'inductions') { location.replace('#inductions'); return; }   // moved to its own page
   if (!REPORTS[tab]) tab = 'traffic';
   const f = JSON.parse(sessionStorage.getItem('repf') || '{}');
   const today = new Date().toISOString().slice(0, 10);
@@ -332,15 +332,6 @@ PAGES.reports = async (main, tab = 'traffic') => {
       { h: 'Medical', num: 1, f: r => r.medical }, { h: 'Absent', num: 1, f: r => r.absent ? `<span class="pill red">${r.absent}</span>` : 0 },
       { h: 'Attendance', num: 1, f: r => r.attendance_pct == null ? '–' : `<span class="pill ${r.attendance_pct >= 90 ? 'green' : r.attendance_pct >= 75 ? 'amber' : 'red'}">${r.attendance_pct}%</span>` }],
       rows, 'No meetings in these dates');
-  } else if (tab === 'inductions') {
-    cards = [['Inductions in these dates', sm.inductions], ['Members who inducted', sm.members_inducting], ['Inductions (all time)', sm.inductions_total]]
-      .map(([l, v]) => `<div class="card kpi"><b>${esc(v ?? '–')}</b><span>${l}</span></div>`).join('');
-    tbl = table([{ h: '#', num: 1, f: (r, i) => i + 1 },
-      { h: 'Member', f: r => `<b>${esc(r.member)}</b><br><span class="muted">${esc(r.business || '')}</span>` },
-      { h: 'Chapter', f: r => esc(r.chapter) },
-      { h: 'Inductions', num: 1, f: r => r.inductions ? `<b>${r.inductions}</b>` : '<span class="muted">0</span>' },
-      { h: 'New members', f: r => esc(r.inducted || '') },
-      { h: 'All time', num: 1, f: r => r.inductions_total }], rows, 'No members');
   } else {
     tbl = table([{ h: 'Chapter', f: r => `<b>${esc(r.chapter)}</b><br><span class="muted">${esc(r.city)}</span>` },
       { h: 'Members', num: 1, f: r => r.members },
@@ -374,8 +365,101 @@ PAGES.reports = async (main, tab = 'traffic') => {
   };
 };
 
-// Sidebar shortcut to the Inductions report (who brought in how many new members).
-PAGES.inductions = main => PAGES.reports(main, 'inductions');
+// ------------------------------------------------------------------ inductions
+// Who brought in how many members: "before platform" (typed in once) + recorded here = total.
+PAGES.inductions = async main => {
+  const f = JSON.parse(sessionStorage.getItem('indf') || '{}');
+  const today = new Date().toISOString().slice(0, 10);
+  f.from = f.from || new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10); f.to = f.to || today;
+  const params = new URLSearchParams({ from: f.from, to: f.to });
+  if (f.chapter_id) params.set('chapter_id', f.chapter_id);
+  const [chs, data] = await Promise.all([chapters(), api('/api/admin/reports/inductions?' + params)]);
+  const sm = data.summary, rows = data.rows, n = sm.threshold;
+  const star = r => r.star ? `<span class="star" title="More than ${n} inductions">★</span> ` : '';
+  const kpi = (v, l, href) => `<div class="card kpi">${href ? `<a href="${href}">` : ''}<b>${esc(v ?? '–')}</b><span>${esc(l)}</span>${href ? '</a>' : ''}</div>`;
+  main.innerHTML = `<div class="print-head"><b>${esc(S.cfg.brand_name)}</b> · Inductions · ${esc(f.from)} to ${esc(f.to)} · printed ${esc(today)}</div>
+    <div class="top"><h1>Inductions</h1><div class="row no-print"><button class="btn" id="rec">${icon('inductions')} Record an induction</button>
+      <button class="btn alt" id="dl">Download Excel</button><button class="btn ghost" id="pr">Print / save PDF</button></div></div>
+    <div class="cards">${kpi(sm.inductions_total, 'Inductions till date')}${kpi(sm.members_over, `Members with more than ${n}`)}
+      ${kpi(sm.missing_inducted_by, 'Members without “Inducted by”', '#members')}${kpi(sm.inductions, 'Inductions in the dates below')}</div>
+    <h2>Ranking <span class="muted" style="font-weight:normal;font-size:14px">· ★ = more than ${esc(n)}${isHQ() ? ` <a href="#" id="thr" class="no-print">change</a>` : ''}</span></h2>
+    <p class="muted no-print">Total = inductions before the platform (typed in once per member) + inductions recorded here. Click <b>Set ‘before platform’</b> to enter a member's past count.</p>
+    <div class="row no-print" style="margin-bottom:14px">
+      <select id="fc"><option value="">All chapters</option>${chs.map(c => opt(c.id, c.name, f.chapter_id)).join('')}</select>
+      <label class="muted" style="margin:0">From</label><input type="date" id="ff" value="${esc(f.from)}">
+      <label class="muted" style="margin:0">To</label><input type="date" id="ft" value="${esc(f.to)}"></div>
+    ${table([{ h: '#', num: 1, f: r => r.rank },
+      { h: 'Member', f: r => `${star(r)}<b>${esc(r.member)}</b><br><span class="muted">${esc(r.business || '')}</span>` },
+      ...(chs.length > 1 ? [{ h: 'Chapter', f: r => esc(r.chapter) }] : []),
+      { h: 'Before platform', num: 1, f: r => `${r.before} <button class="btn sm ghost no-print" data-b="${r.id}">Set ‘before platform’</button>` },
+      { h: 'Recorded here', num: 1, f: r => r.recorded },
+      { h: 'Total', num: 1, f: r => `<b>${r.inductions_total}</b>` },
+      { h: 'Last induction', f: r => r.last_induction ? esc(r.last_induction) : '<span class="muted">–</span>' },
+      { h: 'In these dates', num: 1, f: r => r.inductions ? `<b>${r.inductions}</b>` : '<span class="muted">0</span>' }], rows, 'No members')}
+    <h2>Latest inductions <span class="muted" style="font-weight:normal;font-size:14px">· ${esc(f.from)} to ${esc(f.to)}</span></h2>
+    ${table([{ h: 'Date', f: r => esc(day(r.inducted_on)) },
+      { h: 'New member', f: r => `<b>${esc(r.name)}</b><br><span class="muted">${esc(r.business_name || '')}</span>` },
+      { h: 'Inducted by', f: r => esc(r.inducted_by_name) },
+      ...(chs.length > 1 ? [{ h: 'Chapter', f: r => esc(r.chapter) }] : [])], data.latest, 'No inductions recorded in these dates')}`;
+  const save = patch => { sessionStorage.setItem('indf', JSON.stringify({ ...f, ...patch })); render(); };
+  $('#fc').onchange = e => save({ chapter_id: e.target.value });
+  $('#ff').onchange = e => save({ from: e.target.value });
+  $('#ft').onchange = e => save({ to: e.target.value });
+  $('#pr').onclick = () => window.print();
+  $('#dl').onclick = async () => {
+    params.set('format', 'csv');
+    const blob = await run(() => api('/api/admin/reports/inductions?' + params));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `inductions-${today}.csv`; a.click();
+  };
+  $('#rec').onclick = () => recordInduction(chs, f.chapter_id);
+  $$('[data-b]', main).forEach(b => (b.onclick = () => {
+    const r = rows.find(x => x.id == b.dataset.b);
+    modal('Inductions before the platform: ' + r.member, `<p class="muted">How many members did ${esc(r.member)} induct before you started using the platform?
+      Enter it once; inductions recorded here are added on top.</p>
+      ${field('Members inducted before the platform', `<input name="inductions_before" type="number" min="0" step="1" value="${esc(r.before)}" required>`)}`,
+      [{ label: 'Save', onClick: async (f2, close) => {
+        await run(() => api('/api/admin/members/' + r.id, { method: 'PATCH', body: { inductions_before: Number(formValues(f2).inductions_before || 0) } }), 'Saved');
+        close(); render();
+      } }]);
+  }));
+  if ($('#thr')) $('#thr').onclick = e => {
+    e.preventDefault();
+    modal('Star members above', `${field('Star members with more than this many inductions', `<input name="induction_star_threshold" type="number" min="0" step="1" value="${esc(n)}" required>`)}`,
+      [{ label: 'Save', onClick: async (f2, close) => {
+        await run(() => api('/api/admin/settings', { method: 'PUT', body: { induction_star_threshold: Number(formValues(f2).induction_star_threshold || 0) } }), 'Saved');
+        close(); render();
+      } }]);
+  };
+};
+
+/** Record that a member was inducted by another member of the same chapter. */
+async function recordInduction(chs, chapterId) {
+  let chId = chapterId || chs[0]?.id;
+  if (!chId) return toast('Add a chapter first', true);
+  let mates = await chapterMembers(chId);
+  const newSelect = () => `<select name="member" required><option value="">— New member —</option>${mates
+    .slice().sort((a, b) => (!!a.inducted_by - !!b.inducted_by) || a.name.localeCompare(b.name))
+    .map(m => opt(m.id, m.name + (m.inducted_by_name ? ` (now: by ${m.inducted_by_name})` : ''), '')).join('')}</select>`;
+  const { form } = modal('Record an induction', `
+    ${chs.length > 1 ? field('Chapter', `<select name="chapter_id">${chs.map(c => opt(c.id, c.name, chId)).join('')}</select>`) : ''}
+    <div class="field" id="rnew"><label>New member</label>${newSelect()}</div>
+    <div class="field" id="rby"><label>Inducted by</label>${memberSelect(mates, '', 'inducted_by')}</div>
+    ${field('Induction date', `<input name="inducted_on" type="date" value="${new Date().toISOString().slice(0, 10)}" required>`)}
+    <p class="muted">Not in the list? Add the new member first under Members (you can set “Inducted by” there too).</p>`,
+    [{ label: 'Save', onClick: async (f, close) => {
+      const v = formValues(f);
+      if (!v.member) return toast('Pick the new member', true);
+      if (!v.inducted_by) return toast('Pick the member who inducted them', true);
+      if (v.member === v.inducted_by) return toast("A member can't induct themselves", true);
+      await run(() => api('/api/admin/members/' + v.member, { method: 'PATCH', body: { inducted_by: v.inducted_by, inducted_on: v.inducted_on || null } }), 'Induction recorded');
+      close(); render();
+    } }]);
+  if ($('[name=chapter_id]', form)) $('[name=chapter_id]', form).onchange = async e => {
+    chId = e.target.value; mates = await chapterMembers(chId);
+    $('#rnew', form).innerHTML = '<label>New member</label>' + newSelect();
+    $('#rby', form).innerHTML = '<label>Inducted by</label>' + memberSelect(mates, '', 'inducted_by');
+  };
+}
 
 PAGES.applications = async (main, tab = 'pending') => {
   const list = await api('/api/admin/applications?status=' + tab);
@@ -471,7 +555,8 @@ function drawMembers(main, list, chs) {
       { h: 'Member', f: r => `<b>${esc(r.name)}</b>${r.leader_title ? ' ' + pill(r.leader_title, 'approved') : ''} ${progPill(r.programme)}<br><span class="muted">${esc(r.phone || '')}</span>` },
       { h: 'Business', f: r => `${esc(r.business_name || '')}<br><span class="muted">${esc(r.category || '')}</span>` },
       { h: 'Chapter', f: r => esc(r.chapter) },
-      { h: 'Inductions', num: 1, f: r => r.inductions ? `<b>${r.inductions}</b>` : '<span class="muted">0</span>' },
+      { h: 'Inducted by', f: r => r.inducted_by_name ? `${esc(r.inducted_by_name)}${r.inducted_on ? `<br><span class="muted">${esc(day(r.inducted_on))}</span>` : ''}` : '<span class="muted">–</span>' },
+      { h: 'Inductions done', num: 1, f: r => r.inductions ? `<b>${r.inductions}</b>` : '<span class="muted">0</span>' },
       { h: 'Membership until', f: r => r.membership_expires ? (r.membership_expires < today ? pill('expired ' + r.membership_expires, 'red') : esc(r.membership_expires)) : pill('unpaid', 'amber') },
       { h: 'Status', f: r => pill(r.status) },
       { h: 'App login', f: r => !r.phone ? pill('no mobile', 'red') : r.has_login ? pill('given', 'green') : pill('not given', 'amber') },
@@ -531,11 +616,12 @@ async function memberForm(m, chs, chapterId) {
     <div class="field" id="catf"><label>Category</label>${categorySelect(cats, m?.category_id)}</div>
     ${field('Membership valid until', `<input name="membership_expires" type="date" value="${esc(m?.membership_expires || '')}">`)}
     <div class="field" id="indf"><label>Inducted by (the member who brought them in)</label>${memberSelect(mates, m?.inducted_by, 'inducted_by', m?.id, m?.inducted_by_name)}</div>
-    ${field('Induction date', `<input name="inducted_on" type="date" value="${esc(m?.inducted_on || '')}">`)}
+    ${field('Induction date', `<input name="inducted_on" type="date" value="${esc(day(m?.inducted_on))}">`)}
+    ${m ? field('Members they inducted before the platform', `<input name="inductions_before" type="number" min="0" step="1" value="${esc(m.inductions_before || 0)}">`) : ''}
     ${m ? field('Leader title', `<select name="leader_title"><option value="">— None —</option>${LEADER_TITLES.map(t => opt(t, t, m.leader_title)).join('')}</select>`) : ''}
     ${m ? field('Status', `<select name="status">${opt('active', 'Active', m.status)}${opt('inactive', 'Inactive (blocks app login)', m.status)}</select>`) : ''}
     ${m && isHQ() ? field('Role', `<select name="role">${['member', 'chapter_leader', 'partner', 'super_admin'].map(r => opt(r, r.replace('_', ' '), m.role)).join('')}</select>`) : ''}
-    </div><p class="muted">Fees for new members are recorded under Payments.${m?.inductions ? ` ${esc(m.name)} has inducted <b>${m.inductions}</b> member${m.inductions === 1 ? '' : 's'}.` : ''}</p>`,
+    </div><p class="muted">Fees for new members are recorded under Payments.${m?.inductions ? ` ${esc(m.name)} has inducted <b>${m.inductions}</b> member${m.inductions === 1 ? '' : 's'} till date.` : ''}</p>`,
     [{ label: m ? 'Save' : 'Add member', onClick: async (f, close) => {
       const v = formValues(f);
       Object.keys(v).forEach(k => { if (v[k] === '') v[k] = null; });
@@ -706,7 +792,7 @@ PAGES.chapter = async (main, id) => {
         : '<p class="muted">No leaders yet. Open a member (Edit) and choose a leader title.</p>'}</div>
       <div class="card"><h2 style="margin-top:0">Upcoming meetings</h2>${c.upcoming_meetings.length ? `<table class="mini">${c.upcoming_meetings.map(m => `<tr><td><a href="#meeting/${m.id}">${esc(m.meeting_date)}</a></td><td class="num">${esc(m.start_time)}</td></tr>`).join('')}</table>`
         : `<p class="muted">None scheduled.</p><a class="btn sm alt" href="#meetings/${c.id}">Schedule meetings</a>`}
-        <h2>Top inducters</h2>${c.top_inducters.length ? `<table class="mini">${c.top_inducters.map(t => `<tr><td><b>${esc(t.name)}</b><br><span class="muted">${esc(t.business_name || '')}</span></td><td class="num">${t.inductions}</td></tr>`).join('')}</table><a class="btn sm ghost" href="#reports/inductions">Inductions report</a>`
+        <h2>Top inducters</h2>${c.top_inducters.length ? `<table class="mini">${c.top_inducters.map(t => `<tr><td><b>${esc(t.name)}</b><br><span class="muted">${esc(t.business_name || '')}</span></td><td class="num">${t.inductions}</td></tr>`).join('')}</table><a class="btn sm ghost" href="#inductions">Inductions</a>`
           : '<p class="muted">No inductions recorded yet. Set "Inducted by" on a member (Edit) or when approving an application.</p>'}
         ${c.industry_groups.length ? `<h2>Industries</h2><table class="mini">${c.industry_groups.map(g => `<tr><td>${esc(g.group)}</td><td class="num">${g.categories}</td></tr>`).join('')}</table>` : ''}</div>
     </div>
@@ -974,7 +1060,7 @@ PAGES.settings = async main => {
       <p class="muted">Membership fees: HQ + partner + chapter fund must add up to 100. In a city without a partner, HQ keeps the partner share.</p>
       <div class="grid2">${inp('fee_hq_pct', 'HQ share of membership fee', 'number', 'min="0" max="100"')}${inp('fee_partner_pct', 'Partner share of membership fee', 'number', 'min="0" max="100"')}
         ${inp('fee_chapter_pct', 'Chapter fund share', 'number', 'min="0" max="100"')}${inp('joining_hq_pct', 'HQ share of joining fee', 'number', 'min="0" max="100"')}
-        ${inp('event_partner_pct', 'Partner share of events & sponsors', 'number', 'min="0" max="100"')}${inp('late_after_minutes', 'Mark late after (minutes)', 'number', 'min="0"')}</div>
+        ${inp('event_partner_pct', 'Partner share of events & sponsors', 'number', 'min="0" max="100"')}${inp('late_after_minutes', 'Mark late after (minutes)', 'number', 'min="0"')}${inp('induction_star_threshold', 'Star members with more inductions than', 'number', 'min="0"')}</div>
       <h2>Payments</h2>
       <div class="grid2">${inp('upi_id', 'UPI ID shown to members')}${inp('razorpay_key_id', 'Razorpay key ID (secret goes in server settings)')}</div>
       <div class="row" style="margin-top:20px"><button class="btn">Save settings</button><span class="muted">Changes show in the app and website straight away.</span></div>
@@ -990,7 +1076,7 @@ PAGES.settings = async main => {
   f.onsubmit = async e => {
     e.preventDefault();
     const v = formValues(f);
-    ['annual_fee', 'joining_fee', 'udyamini_fee', 'yuva_fee', 'programme_joining_fee', 'fee_hq_pct', 'fee_partner_pct', 'fee_chapter_pct', 'joining_hq_pct', 'event_partner_pct', 'late_after_minutes'].forEach(k => (v[k] = Number(v[k])));
+    ['annual_fee', 'joining_fee', 'udyamini_fee', 'yuva_fee', 'programme_joining_fee', 'fee_hq_pct', 'fee_partner_pct', 'fee_chapter_pct', 'joining_hq_pct', 'event_partner_pct', 'late_after_minutes', 'induction_star_threshold'].forEach(k => (v[k] = Number(v[k])));
     await run(() => api('/api/admin/settings', { method: 'PUT', body: v }), 'Settings saved');
     S.cfg = await api('/api/config');
     $('.shell')?.remove();   // rebuild the sidebar with the new name and logo

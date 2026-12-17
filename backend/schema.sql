@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS users (
     sponsor_id         INTEGER REFERENCES sponsors(id),
     inducted_by        INTEGER REFERENCES users(id) CHECK (inducted_by IS NULL OR inducted_by <> id),  -- member who brought them in
     inducted_on        TEXT CHECK (inducted_on IS NULL OR date(inducted_on) IS NOT NULL),
+    inductions_before  INTEGER NOT NULL DEFAULT 0 CHECK (inductions_before >= 0),  -- inducted before the platform was used
     membership_expires TEXT CHECK (membership_expires IS NULL OR date(membership_expires) IS NOT NULL),
     token_version      INTEGER NOT NULL DEFAULT 1,
     created_at         TEXT NOT NULL DEFAULT (datetime('now'))

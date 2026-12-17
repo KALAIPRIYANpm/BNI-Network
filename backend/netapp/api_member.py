@@ -79,7 +79,9 @@ def dashboard():
     days_left = (date.fromisoformat(exp) - date.today()).days if exp else None
     inducted = many("SELECT name, inducted_on FROM users WHERE inducted_by = ? ORDER BY inducted_on DESC, name", (uid,))
     return jsonify({"stats": member_stats(uid), "next_meeting": nxt, "unread_notifications": unread,
-                    "inductions": len(inducted), "inducted": inducted[:10],
+                    "inductions": int(g.user.get("inductions_before") or 0) + len(inducted),
+                    "inductions_before": int(g.user.get("inductions_before") or 0),
+                    "inducted": inducted[:10],
                     "new_enquiries": new_enq, "roi": roi_summary(uid),
                     "membership_expires": exp, "membership_days_left": days_left})
 

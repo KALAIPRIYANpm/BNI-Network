@@ -81,7 +81,7 @@ def get_all_settings():
 HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 INT_KEYS = {"annual_fee", "joining_fee", "fee_hq_pct", "fee_partner_pct", "fee_chapter_pct",
             "joining_hq_pct", "event_partner_pct", "late_after_minutes",
-            "udyamini_fee", "yuva_fee", "programme_joining_fee"}
+            "udyamini_fee", "yuva_fee", "programme_joining_fee", "induction_star_threshold"}
 PROGRAMMES = ("business", "udyamini", "yuva")
 CHAPTER_TYPES = ("mixed", "women", "campus")
 
@@ -487,7 +487,8 @@ def _member_in_scope(uid):
 MEMBER_LIST = ("SELECT u.id, u.name, u.phone, u.email, u.role, u.leader_title, u.business_name, u.status, "
                "u.membership_expires, u.created_at, u.category_id, cat.name AS category, u.chapter_id, "
                "u.programme, u.mentor_id, u.sponsor_id, u.inducted_by, u.inducted_on, ib.name AS inducted_by_name, "
-               "(SELECT COUNT(*) FROM users x WHERE x.inducted_by = u.id) AS inductions, "
+               "u.inductions_before, (SELECT COUNT(*) FROM users x WHERE x.inducted_by = u.id) AS inductions_recorded, "
+               "u.inductions_before + (SELECT COUNT(*) FROM users x WHERE x.inducted_by = u.id) AS inductions, "
                "CASE WHEN u.password_hash IS NULL THEN 0 ELSE 1 END AS has_login, "
                "ch.name AS chapter, ci.name AS city FROM users u "
                "LEFT JOIN categories cat ON cat.id = u.category_id LEFT JOIN chapters ch ON ch.id = u.chapter_id "
@@ -544,7 +545,8 @@ def update_member(uid):
         raise ApiError("Member not found", 404)
     check_chapter(m["chapter_id"])
     d = pick(body(), ("name", "business_name", "email", "category_id", "chapter_id", "status",
-                      "membership_expires", "leader_title", "role", "inducted_by", "inducted_on"))
+                      "membership_expires", "leader_title", "role", "inducted_by", "inducted_on",
+                      "inductions_before"))
     for k in ("business_name", "email", "category_id", "membership_expires", "leader_title"):
         if k in d and (d[k] is None or str(d[k]).strip() == ""):
             d[k] = None                      # blank = cleared (an empty email would break the email check)
@@ -554,6 +556,11 @@ def update_member(uid):
         d["inducted_by"] = _inductor(d["inducted_by"], uid)
     if "inducted_on" in d:
         d["inducted_on"] = _induction_date(d["inducted_on"])
+    if d.get("inducted_by") and d["inducted_by"] != m["inducted_by"] and not d.get("inducted_on") \
+            and not m["inducted_on"]:
+        d["inducted_on"] = local_now().date().isoformat()     # newly recorded without a date: count it from today
+    if "inductions_before" in d:
+        d["inductions_before"] = to_int(d["inductions_before"] or 0, "Inductions before the platform", minimum=0)
     if "name" in d and not str(d["name"] or "").strip():
         raise ApiError("Name can't be empty")
     if not d.get("chapter_id", m["chapter_id"]):

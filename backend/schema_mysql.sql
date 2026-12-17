@@ -75,6 +75,7 @@ CREATE TABLE IF NOT EXISTS users (
     sponsor_id         INT,
     inducted_by        INT,                        -- member who brought them in (not itself: checked by the app)
     inducted_on        VARCHAR(19) CHECK (inducted_on IS NULL OR STR_TO_DATE(LEFT(inducted_on, 10), '%Y-%m-%d') IS NOT NULL),
+    inductions_before  INT NOT NULL DEFAULT 0 CHECK (inductions_before >= 0),  -- inducted before the platform was used
     membership_expires VARCHAR(19) CHECK (membership_expires IS NULL OR STR_TO_DATE(LEFT(membership_expires, 10), '%Y-%m-%d') IS NOT NULL),
     token_version      INT NOT NULL DEFAULT 1,
     created_at         VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),

@@ -39,6 +39,8 @@ DEFAULT_SETTINGS = {
     "event_partner_pct": 60,
     # Meetings
     "late_after_minutes": 10,
+    # Inductions: members above this many (before platform + recorded) get a star
+    "induction_star_threshold": 10,
     # Payments
     "razorpay_key_id": "",          # public key; the secret stays in an environment variable
     "upi_id": "",                   # shown to members for manual UPI payment
@@ -190,6 +192,8 @@ def _migrate_mysql(db):
         db.execute("ALTER TABLE users ADD COLUMN inducted_by INT, ADD COLUMN inducted_on VARCHAR(19), "
                    "ADD KEY ix_users_inducted_by (inducted_by), "
                    "ADD CONSTRAINT fk_users_inducted_by FOREIGN KEY (inducted_by) REFERENCES users(id)")
+    if not has_column("users", "inductions_before"):
+        db.execute("ALTER TABLE users ADD COLUMN inductions_before INT NOT NULL DEFAULT 0 CHECK (inductions_before >= 0)")
 
 
 def _migrate(db):
@@ -204,7 +208,8 @@ def _migrate(db):
                   ("mentor_id", "INTEGER REFERENCES users(id)"),
                   ("sponsor_id", "INTEGER REFERENCES sponsors(id)"),
                   ("inducted_by", "INTEGER REFERENCES users(id) CHECK (inducted_by IS NULL OR inducted_by <> id)"),
-                  ("inducted_on", "TEXT CHECK (inducted_on IS NULL OR date(inducted_on) IS NOT NULL)")],
+                  ("inducted_on", "TEXT CHECK (inducted_on IS NULL OR date(inducted_on) IS NOT NULL)"),
+                  ("inductions_before", "INTEGER NOT NULL DEFAULT 0 CHECK (inductions_before >= 0)")],
         "applications": [("programme", "TEXT NOT NULL DEFAULT 'business'")],
         "chapters": [("chapter_type", "TEXT NOT NULL DEFAULT 'mixed'"),
                      ("about", "TEXT"),

@@ -565,7 +565,7 @@ def test_inductions_recorded_counted_and_reported(client):
     assert top["inducted"] == "Karan Mehta"
     assert rep["summary"]["inductions"] == 1 and rep["summary"]["inductions_total"] == 2
     csv_ = client.get("/api/admin/reports/inductions?format=csv", headers=ah)
-    assert "Inductions (all time)" in csv_.get_data(as_text=True)
+    assert "Before platform,Recorded here,Total" in csv_.get_data(as_text=True)
 
     # Chapter page leaderboard and the member's own home screen
     details = client.get(f"/api/admin/chapters/{rahul['chapter_id']}/details", headers=ah).json
@@ -574,3 +574,47 @@ def test_inductions_recorded_counted_and_reported(client):
     dash = client.get("/api/me/dashboard", headers=mh).json
     assert dash["inductions"] == 2 and {x["name"] for x in dash["inducted"]} == {"Karan Mehta", priya["name"]}
     assert client.get("/api/chapter", headers=mh).json["top_inducters"][0]["inductions"] == 2
+
+
+def test_inductions_before_platform_ranking_and_star(client):
+    ah = login_admin(client)
+    members = client.get("/api/admin/members?status=active", headers=ah).json
+    rahul = next(m for m in members if m["phone"] == "+919000000001")
+    priya = next(m for m in members if m["phone"] == "+919000000002")
+    amit = next(m for m in members if m["phone"] == "+919000000003")
+
+    # Past inductions, typed in once; never negative
+    r = client.patch(f"/api/admin/members/{priya['id']}", headers=ah, json={"inductions_before": 9})
+    assert r.status_code == 200 and r.json["inductions_before"] == 9 and r.json["inductions"] == 9
+    assert client.patch(f"/api/admin/members/{priya['id']}", headers=ah,
+                        json={"inductions_before": -1}).status_code == 400
+
+    # Recording an induction without a date counts it from today
+    r = client.patch(f"/api/admin/members/{amit['id']}", headers=ah, json={"inducted_by": priya["id"]})
+    assert r.status_code == 200 and r.json["inducted_on"]
+    m = next(x for x in client.get("/api/admin/members?status=active", headers=ah).json if x["id"] == priya["id"])
+    assert (m["inductions_before"], m["inductions_recorded"], m["inductions"]) == (9, 1, 10)
+
+    rep = client.get("/api/admin/reports/inductions", headers=ah).json
+    top = rep["rows"][0]
+    assert (top["member"], top["before"], top["recorded"], top["inductions_total"], top["rank"]) == \
+        (priya["name"], 9, 1, 10, 1)
+    assert top["last_induction"] == r.json["inducted_on"][:10] and top["star"] is False   # 10 is not above 10
+    sm = rep["summary"]
+    assert sm["threshold"] == 10 and sm["inductions_total"] == 10 and sm["members_over"] == 0
+    active = len([x for x in client.get("/api/admin/members?status=active", headers=ah).json])
+    assert sm["missing_inducted_by"] == active - 1
+    assert [(x["name"], x["inducted_by_name"]) for x in rep["latest"]] == [(amit["name"], priya["name"])]
+
+    # HQ lowers the star threshold
+    assert client.put("/api/admin/settings", headers=ah, json={"induction_star_threshold": 9}).status_code == 200
+    rep = client.get("/api/admin/reports/inductions", headers=ah).json
+    assert rep["rows"][0]["star"] is True and rep["summary"]["members_over"] == 1
+    assert "*" in client.get("/api/admin/reports/inductions?format=csv", headers=ah).get_data(as_text=True)
+
+    # The member app and the chapter leaderboard count the past inductions too
+    mh, _ = login_member(client, "9000000002")
+    dash = client.get("/api/me/dashboard", headers=mh).json
+    assert (dash["inductions"], dash["inductions_before"], len(dash["inducted"])) == (10, 9, 1)
+    assert client.get("/api/chapter", headers=mh).json["top_inducters"][0]["id"] == priya["id"]
+    assert rahul["inductions"] == 0

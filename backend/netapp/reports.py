@@ -10,7 +10,7 @@ from datetime import date, timedelta
 from flask import Blueprint, Response, jsonify, request
 
 from .api_admin import admin_only, check_chapter, scope_chapter_ids, scope_sql
-from .db import many, one
+from .db import many, one, setting
 from .errors import ApiError, to_int
 from .stats import WINDOW_DAYS, member_stats
 
@@ -43,7 +43,8 @@ def _chapters():
 
 
 def _members(chapter_id):
-    return many("SELECT u.id, u.name, u.business_name, u.membership_expires, c.name AS category "
+    return many("SELECT u.id, u.name, u.business_name, u.membership_expires, c.name AS category, "
+                "u.inducted_by, u.inductions_before "
                 "FROM users u LEFT JOIN categories c ON c.id = u.category_id "
                 "WHERE u.chapter_id = ? AND u.status = 'active' ORDER BY u.name", (chapter_id,))
 
@@ -178,28 +179,50 @@ def chapters():
 @bp.get("/inductions")
 @admin_only
 def inductions():
-    """New members each member brought in: in the dates chosen (by induction date) and all time."""
+    """Who brought in how many members: before the platform + recorded here = total, ranked, plus the dates chosen.
+
+    A member above the star threshold (setting induction_star_threshold, default 10) is starred.
+    """
     frm, to = _dates()
-    totals = {r["inducted_by"]: r for r in many(
-        "SELECT inducted_by, COUNT(*) AS total, "
+    threshold = int(setting("induction_star_threshold") or 10)
+    recorded = {r["inducted_by"]: r for r in many(
+        "SELECT inducted_by, COUNT(*) AS total, MAX(inducted_on) AS last_on, "
         "SUM(CASE WHEN inducted_on BETWEEN ? AND ? THEN 1 ELSE 0 END) AS in_dates "
-        "FROM users WHERE inducted_by IS NOT NULL GROUP BY inducted_by", (frm, to))}
+        "FROM users WHERE inducted_by IS NOT NULL GROUP BY inducted_by", (frm, to + " 99"))}
     names = {}
     for r in many("SELECT inducted_by, name FROM users WHERE inducted_by IS NOT NULL AND inducted_on BETWEEN ? AND ? "
-                  "ORDER BY inducted_on, name", (frm, to)):
+                  "ORDER BY inducted_on, name", (frm, to + " 99")):
         names.setdefault(r["inducted_by"], []).append(r["name"])
-    rows = []
+    rows, missing, chapter_ids = [], 0, []
     for ch in _chapters():
+        chapter_ids.append(ch["id"])
         for m in _members(ch["id"]):
-            t = totals.get(m["id"], {})
-            rows.append({"member": m["name"], "business": m["business_name"], "chapter": ch["name"],
-                         "inductions": int(t.get("in_dates") or 0), "inductions_total": int(t.get("total") or 0),
-                         "inducted": ", ".join(names.get(m["id"], []))})
-    rows.sort(key=lambda r: (-r["inductions"], -r["inductions_total"], r["member"]))
-    summary = {"from": frm, "to": to, "inductions": sum(r["inductions"] for r in rows),
+            t = recorded.get(m["id"], {})
+            before, here = int(m["inductions_before"] or 0), int(t.get("total") or 0)
+            missing += 0 if m["inducted_by"] else 1
+            rows.append({"id": m["id"], "member": m["name"], "business": m["business_name"], "chapter": ch["name"],
+                         "chapter_id": ch["id"], "before": before, "recorded": here,
+                         "inductions_total": before + here, "star": before + here > threshold,
+                         "last_induction": (t.get("last_on") or "")[:10] or None,
+                         "inductions": int(t.get("in_dates") or 0), "inducted": ", ".join(names.get(m["id"], []))})
+    rows.sort(key=lambda r: (-r["inductions_total"], -r["inductions"], r["member"]))
+    for i, r in enumerate(rows, start=1):
+        r["rank"] = i
+    latest = many(
+        "SELECT u.id, u.name, u.business_name, u.inducted_on, ib.id AS inducted_by, ib.name AS inducted_by_name, "
+        "ch.name AS chapter FROM users u JOIN users ib ON ib.id = u.inducted_by JOIN chapters ch ON ch.id = u.chapter_id "
+        f"WHERE u.inducted_on BETWEEN ? AND ? AND u.chapter_id IN ({','.join('?' * len(chapter_ids)) or 'NULL'}) "
+        "ORDER BY u.inducted_on DESC, u.id DESC LIMIT 50", (frm, to + " 99", *chapter_ids))
+    summary = {"from": frm, "to": to, "threshold": threshold,
+               "inductions": sum(r["inductions"] for r in rows),
                "members_inducting": sum(1 for r in rows if r["inductions"]),
-               "inductions_total": sum(r["inductions_total"] for r in rows)}
-    columns = [("member", "Member"), ("business", "Business"), ("chapter", "Chapter"),
-               ("inductions", "Inductions in these dates"), ("inducted", "Members inducted in these dates"),
-               ("inductions_total", "Inductions (all time)")]
-    return _respond(f"inductions-report-{frm}-to-{to}", {"summary": summary, "rows": rows}, columns, rows)
+               "inductions_total": sum(r["inductions_total"] for r in rows),
+               "members_over": sum(1 for r in rows if r["star"]),
+               "missing_inducted_by": missing}
+    columns = [("rank", "Rank"), ("member", "Member"), ("business", "Business"), ("chapter", "Chapter"),
+               ("before", "Before platform"), ("recorded", "Recorded here"), ("inductions_total", "Total"),
+               ("last_induction", "Last induction"), ("inductions", "Inductions in these dates"),
+               ("inducted", "Members inducted in these dates")]
+    csv_rows = [{**r, "member": r["member"] + (" *" if r["star"] else "")} for r in rows]
+    return _respond(f"inductions-report-{frm}-to-{to}", {"summary": summary, "rows": rows, "latest": latest},
+                    columns, csv_rows)
