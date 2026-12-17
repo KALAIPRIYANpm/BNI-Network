@@ -180,6 +180,7 @@ const ICONS = {
   reports: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   applications: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
   visitors: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>',
+  inductions: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M19 8v6M16 11h6"/>',
   members: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.4.2 4.2 1.9 4.9 4.9"/>',
   programmes: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
   chapters: '<path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/>',
@@ -202,7 +203,7 @@ const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS
 
 const NAV = [
   ['Overview'], ['dashboard', 'Dashboard', 'all'], ['reports', 'Reports', 'all'],
-  ['People'], ['applications', 'Applications', 'all'], ['visitors', 'Visitors', 'all'], ['members', 'Members', 'all'], ['programmes', 'Women & youth', 'all'],
+  ['People'], ['applications', 'Applications', 'all'], ['visitors', 'Visitors', 'all'], ['members', 'Members', 'all'], ['inductions', 'Inductions', 'all'], ['programmes', 'Women & youth', 'all'],
   ['Chapters'], ['chapters', 'Chapters', 'all'], ['meetings', 'Meetings', 'all'], ['attendance', 'Attendance', 'all'], ['referrals', 'Referrals', 'all'], ['enquiries', 'Website enquiries', 'all'],
   ['Money'], ['payments', 'Payments', 'all'], ['finance', 'Finance & payouts', 'partner'],
   ['Setup'], ['cities', 'Cities & partners', 'hq'], ['categories', 'Categories', 'hq'], ['settings', 'Branding & settings', 'hq'],
@@ -372,6 +373,9 @@ PAGES.reports = async (main, tab = 'traffic') => {
     a.download = `${tab}-report-${today}.csv`; a.click();
   };
 };
+
+// Sidebar shortcut to the Inductions report (who brought in how many new members).
+PAGES.inductions = main => PAGES.reports(main, 'inductions');
 
 PAGES.applications = async (main, tab = 'pending') => {
   const list = await api('/api/admin/applications?status=' + tab);

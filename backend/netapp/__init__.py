@@ -52,14 +52,19 @@ def create_app(test_config=None):
 
     admin_dir = os.path.join(BACKEND_DIR, "admin_web")
 
+    def _revalidate(resp):
+        """Browsers keep the file but ask the server each time (a quick 304 when unchanged)."""
+        resp.cache_control.no_cache = True
+        return resp
+
     @app.get("/admin/")
     @app.get("/admin")
     def admin_index():
-        return send_from_directory(admin_dir, "index.html")
+        return _revalidate(send_from_directory(admin_dir, "index.html"))
 
     @app.get("/admin/<path:path>")
     def admin_assets(path):
-        return send_from_directory(admin_dir, path)
+        return _revalidate(send_from_directory(admin_dir, path))
 
     member_dir = os.path.join(BACKEND_DIR, "member_web")
 
