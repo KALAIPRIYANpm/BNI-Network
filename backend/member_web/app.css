@@ -285,3 +285,11 @@ a.card.banner { color: inherit; text-decoration: none; }
 .chapter-head .about-txt { white-space: pre-wrap; color: var(--muted); margin: 12px 0 0; line-height: 1.55; }
 .cat-h { font-size: 12.5px; font-weight: 700; color: var(--muted); margin: 14px 4px 6px; text-transform: uppercase; letter-spacing: .04em; }
 @media (min-width: 720px) { .tiles.four { grid-template-columns: repeat(4, 1fr); } }
+
+/* Install the app */
+[data-install][hidden] { display: none; }
+.install { margin: 0 0 12px; }
+.login .install { margin: 18px 18px 0; }
+.sheet .steps { margin: 0 0 14px; padding-left: 22px; line-height: 1.6; }
+.sheet .steps li { margin-bottom: 6px; }
+.sheet .steps svg.i { width: 17px; height: 17px; vertical-align: -3px; }

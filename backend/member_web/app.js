@@ -6,7 +6,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const app = () => $('#app');
 
-// ------------------------------------------------------------------ helpers
+// ------------------------------------------------------------------ helpers ---------------------------------------------------
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = n => (S.cfg.currency_symbol || '₹') + Number(n || 0).toLocaleString('en-IN');
 const label = s => { s = String(s ?? '').replace(/_/g, ' '); return s ? s[0].toUpperCase() + s.slice(1) : s; };
@@ -48,6 +48,7 @@ const I = {
   lead: '<path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/>',
   share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>',
   star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  download: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
   web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z"/>',
 };
 const icon = (n, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24">${I[n]}</svg>`;
@@ -129,6 +130,33 @@ function theme() {
 }
 const logo = (cls = '') => S.cfg.logo_url ? `<img class="${cls}" src="${esc(S.cfg.logo_url)}" alt="">` : esc((S.cfg.brand_name || 'N')[0]);
 
+// ------------------------------------------------------------------ install the app
+// Chrome, Edge and Android offer an install prompt we can trigger from our own button. iPhone Safari has no prompt,
+// so there the button explains "Share > Add to Home Screen". The button is hidden once the app is installed.
+let installEvt = null;
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const canInstall = () => !standalone() && (!!installEvt || isIOS());
+const installBtn = (cls = 'btn light') => `<button type="button" class="${cls}" data-install${canInstall() ? '' : ' hidden'}>${icon('download')} Install the app</button>`;
+const refreshInstall = () => $$('[data-install]').forEach(b => { b.hidden = !canInstall(); });
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; refreshInstall(); });
+window.addEventListener('appinstalled', () => { installEvt = null; refreshInstall(); toast('App installed'); });
+document.addEventListener('click', e => { if (e.target.closest('[data-install]')) installApp(); });
+
+async function installApp() {
+  if (installEvt) {
+    const e = installEvt; installEvt = null;   // a prompt can only be shown once
+    e.prompt();
+    try { await e.userChoice; } catch (_) {}
+    return refreshInstall();
+  }
+  if (isIOS()) sheet(`<h3>Install the app</h3>
+    <ol class="steps"><li>Tap the <b>Share</b> button ${icon('share')} in Safari's toolbar.</li>
+      <li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>. ${esc(S.cfg.brand_name || 'The app')} now opens from your home screen.</li></ol>
+    <p style="color:var(--muted);font-size:13px">On iPhone this works in Safari. If you opened this link in another app, open it in Safari first.</p>
+    <button class="btn" id="ok">Got it</button>`, (el, close) => { $('#ok', el).onclick = close; });
+}
+
 // ------------------------------------------------------------------ login
 function logout() {
   S.token = null; S.user = null; localStorage.removeItem('m_token'); CACHE.clear();
@@ -139,6 +167,7 @@ function loginView() {
   app().innerHTML = `<div class="login">
     <div class="top"><div class="logo">${logo()}</div><h1>${esc(S.cfg.brand_name)}</h1><p>${esc(S.cfg.tagline || '')}</p></div>
     <div class="box" id="lbox"></div>
+    <div class="install">${installBtn('btn out')}</div>
     <div class="foot">Not a member yet?<br><a href="/join"><b>Apply to join</b></a> &nbsp;·&nbsp; <a href="/visit"><b>Visit a meeting</b></a></div></div>`;
   if (S.cfg.otp_login && localStorage.getItem('m_login') === 'otp') phoneStep(); else passwordStep();
 }
@@ -148,6 +177,7 @@ async function finishLogin(token) {
   S.user = await api('/api/me');
   location.hash = '#home'; render();
 }
+
 
 function passwordStep(prefill = '') {
   $('#lbox').innerHTML = `<h2>Member login</h2><p>Use the mobile number registered with your chapter and the password your chapter admin gave you.</p>
@@ -647,8 +677,8 @@ PAGES.profile = async view => {
       ${support ? item(waLink(support, `Hi, I need help with the ${S.cfg.brand_name} app.`), 'help', 'Contact support', esc(support), 'target="_blank"') : ''}
       ${S.cfg.privacy_url ? item(esc(S.cfg.privacy_url), 'shield', 'Privacy policy', '', 'target="_blank"') : ''}
       ${item('/', 'web', 'Website', '', 'target="_blank"')}</div>
-    <button class="btn out" id="lo" style="color:var(--bad)">${icon('out')} Log out</button>
-    <p style="text-align:center;color:var(--muted);font-size:12px;margin-top:16px">Tip: use your browser's "Add to Home Screen" to install this app.</p></div>`;
+    <div class="install">${installBtn()}</div>
+    <button class="btn out" id="lo" style="color:var(--bad)">${icon('out')} Log out</button></div>`;
   $('#lo').onclick = () => { if (confirm('Log out of ' + S.cfg.brand_name + '?')) logout(); };
 };
 
