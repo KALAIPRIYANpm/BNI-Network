@@ -3,6 +3,8 @@
 --   * dates and timestamps are stored as text ('YYYY-MM-DD' / 'YYYY-MM-DD HH:MM:SS', UTC), exactly like SQLite,
 --     so the application code reads and compares them the same way on both databases;
 --   * money is stored in whole rupees (INT).
+-- created_at defaults use NOW(): the app sets every connection's time_zone to +00:00, so it is UTC. (TiDB rejects
+--   UTC_TIMESTAMP() in a DEFAULT expression.)
 -- Tables are created with FOREIGN_KEY_CHECKS = 0 (some tables reference each other), see netapp/db.py.
 -- Differences from SQLite, because MySQL cannot express them:
 --   * the rule "a member cannot be their own mentor" is checked by the application (MySQL CHECK constraints
@@ -21,7 +23,7 @@ CREATE TABLE IF NOT EXISTS cities (
     partner_user_id INT,
     franchise_fee   INT DEFAULT 0 CHECK (franchise_fee >= 0),
     active          TINYINT NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
-    created_at      VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),
+    created_at      VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')),
     FOREIGN KEY (partner_user_id) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -37,7 +39,7 @@ CREATE TABLE IF NOT EXISTS chapters (
     chapter_type  VARCHAR(10) NOT NULL DEFAULT 'mixed' CHECK (chapter_type IN ('mixed','women','campus')),
     about         TEXT,
     category_exclusive TINYINT NOT NULL DEFAULT 1 CHECK (category_exclusive IN (0,1)),
-    created_at    VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),
+    created_at    VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')),
     FOREIGN KEY (city_id) REFERENCES cities(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -78,7 +80,7 @@ CREATE TABLE IF NOT EXISTS users (
     inductions_before  INT NOT NULL DEFAULT 0 CHECK (inductions_before >= 0),  -- inducted before the platform was used
     membership_expires VARCHAR(19) CHECK (membership_expires IS NULL OR STR_TO_DATE(LEFT(membership_expires, 10), '%Y-%m-%d') IS NOT NULL),
     token_version      INT NOT NULL DEFAULT 1,
-    created_at         VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),
+    created_at         VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')),
     -- Category exclusivity is a per-chapter choice (chapters.category_exclusive), checked by the application.
     KEY ix_users_chapter_category (chapter_id, category_id),
     KEY ix_users_chapter (chapter_id),
@@ -109,7 +111,7 @@ CREATE TABLE IF NOT EXISTS visitors (
     invited_by     INT,
     status         VARCHAR(20) NOT NULL DEFAULT 'booked'
                    CHECK (status IN ('booked','attended','applied','no_show','not_interested')),
-    created_at     VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),
+    created_at     VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')),
     FOREIGN KEY (chapter_id) REFERENCES chapters(id),
     FOREIGN KEY (invited_by) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -129,7 +131,7 @@ CREATE TABLE IF NOT EXISTS applications (
     notes           TEXT,
     reviewed_by     INT,
     user_id         INT,
-    created_at      VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),
+    created_at      VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')),
     FOREIGN KEY (category_id) REFERENCES categories(id),
     FOREIGN KEY (chapter_id) REFERENCES chapters(id),
     FOREIGN KEY (reviewed_by) REFERENCES users(id),
@@ -169,8 +171,8 @@ CREATE TABLE IF NOT EXISTS referrals (
     temperature    VARCHAR(5) NOT NULL DEFAULT 'warm' CHECK (temperature IN ('hot','warm','cold')),
     status         VARCHAR(12) NOT NULL DEFAULT 'given'
                    CHECK (status IN ('given','contacted','in_progress','closed','lost')),
-    created_at     VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),
-    updated_at     VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),
+    created_at     VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')),
+    updated_at     VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')),
     CONSTRAINT referrals_not_self CHECK (from_user <> to_user),
     KEY ix_referrals_to (to_user),
     KEY ix_referrals_from (from_user),
@@ -186,7 +188,7 @@ CREATE TABLE IF NOT EXISTS tyfcb (
     referral_id      INT,
     amount           INT NOT NULL CHECK (amount > 0),
     notes            TEXT,
-    created_at       VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),
+    created_at       VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')),
     FOREIGN KEY (user_id) REFERENCES users(id),
     FOREIGN KEY (thanked_user_id) REFERENCES users(id),
     FOREIGN KEY (referral_id) REFERENCES referrals(id)
@@ -198,7 +200,7 @@ CREATE TABLE IF NOT EXISTS one_to_ones (
     user_b      INT NOT NULL,
     met_on      VARCHAR(10) NOT NULL CHECK (STR_TO_DATE(met_on, '%Y-%m-%d') IS NOT NULL),
     notes       TEXT,
-    created_at  VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),
+    created_at  VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')),
     CONSTRAINT one_to_ones_not_self CHECK (user_a <> user_b),
     FOREIGN KEY (user_a) REFERENCES users(id),
     FOREIGN KEY (user_b) REFERENCES users(id)
@@ -218,7 +220,7 @@ CREATE TABLE IF NOT EXISTS payments (
     chapter_id         INT,
     gateway_order_id   VARCHAR(100) UNIQUE,
     recorded_by        INT,
-    created_at         VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),
+    created_at         VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')),
     paid_at            VARCHAR(40),
     FOREIGN KEY (user_id) REFERENCES users(id),
     FOREIGN KEY (city_id) REFERENCES cities(id),
@@ -235,7 +237,7 @@ CREATE TABLE IF NOT EXISTS ledger (
     chapter_id  INT,
     amount      INT NOT NULL,
     period      VARCHAR(7) NOT NULL CHECK (period REGEXP '^[0-9]{4}-[0-1][0-9]$'),   -- YYYY-MM
-    created_at  VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),
+    created_at  VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')),
     KEY ix_ledger_period (period, party),
     FOREIGN KEY (payment_id) REFERENCES payments(id),
     FOREIGN KEY (city_id) REFERENCES cities(id),
@@ -248,7 +250,7 @@ CREATE TABLE IF NOT EXISTS payouts (
     period      VARCHAR(7) NOT NULL CHECK (period REGEXP '^[0-9]{4}-[0-1][0-9]$'),
     amount      INT NOT NULL CHECK (amount > 0),
     reference   VARCHAR(255),
-    paid_at     VARCHAR(40) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),
+    paid_at     VARCHAR(40) NOT NULL DEFAULT (DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')),
     UNIQUE KEY ux_payout_period (city_id, period),
     FOREIGN KEY (city_id) REFERENCES cities(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -261,8 +263,8 @@ CREATE TABLE IF NOT EXISTS enquiries (
     phone       VARCHAR(20) NOT NULL,
     message     TEXT,
     status      VARCHAR(10) NOT NULL DEFAULT 'new' CHECK (status IN ('new','contacted','won','lost')),
-    created_at  VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),
-    updated_at  VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),
+    created_at  VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')),
+    updated_at  VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')),
     KEY ix_enquiries_member (member_id, status),
     FOREIGN KEY (member_id) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -273,7 +275,7 @@ CREATE TABLE IF NOT EXISTS notifications (
     title       VARCHAR(255) NOT NULL,
     body        TEXT,
     is_read     TINYINT NOT NULL DEFAULT 0 CHECK (is_read IN (0,1)),
-    created_at  VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),
+    created_at  VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')),
     FOREIGN KEY (user_id) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -283,7 +285,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
     action      VARCHAR(100) NOT NULL,
     entity      VARCHAR(100),
     entity_id   INT,
-    created_at  VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s'))
+    created_at  VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- ---------------------------------------------------------------- Udyamini (women) and Yuva (youth)
@@ -296,7 +298,7 @@ CREATE TABLE IF NOT EXISTS sponsors (
     email         VARCHAR(255),
     notes         TEXT,
     active        TINYINT NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
-    created_at    VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s'))
+    created_at    VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS programme_surveys (
@@ -316,7 +318,7 @@ CREATE TABLE IF NOT EXISTS programme_surveys (
     confidence        INT CHECK (confidence BETWEEN 1 AND 5),
     notes             TEXT,
     recorded_by       INT,
-    created_at        VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),
+    created_at        VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')),
     UNIQUE KEY ux_survey_stage (user_id, stage),
     FOREIGN KEY (user_id) REFERENCES users(id),
     FOREIGN KEY (recorded_by) REFERENCES users(id)
@@ -332,7 +334,7 @@ CREATE TABLE IF NOT EXISTS programme_outcomes (
     details       TEXT,
     verified      TINYINT NOT NULL DEFAULT 0 CHECK (verified IN (0,1)),
     recorded_by   INT,
-    created_at    VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')),
+    created_at    VARCHAR(19) NOT NULL DEFAULT (DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s')),
     KEY ix_outcomes_user (user_id),
     FOREIGN KEY (user_id) REFERENCES users(id),
     FOREIGN KEY (recorded_by) REFERENCES users(id)

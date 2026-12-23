@@ -1,6 +1,6 @@
 # Render Blueprint: Render -> New -> Blueprint -> pick this repo.
-# MySQL is not offered by Render: create one at Aiven (free plan) and paste its URI into DATABASE_URL,
-# keeping ?ssl-mode=REQUIRED at the end.
+# MySQL is not offered by Render: create a free TiDB Cloud Starter cluster (MySQL-compatible) and set DATABASE_URL to
+# mysql://USER:PASSWORD@HOST:4000/netplatform?ssl-mode=REQUIRED
 services:
   - type: web
     name: tides-networking-forum   # becomes https://tides-networking-forum.onrender.com
